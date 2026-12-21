@@ -1,12 +1,19 @@
-% Adaptive repair of one cut (Fig. adaptive-repair). The cut built at the box
-% i = 2 is evaluated at the other solved boxes; where it exceeds v - delta, the
-% repaired slope lowers it to v - delta, and the other values are unchanged.
-% Values: v = (5.0, 3.2, 4.1, 1.8, 3.2, 2.0, 4.4), delta = 0.4, cut values
-% (1.7, 3.2, 5.1, 3.7, 2.6, 1.6, 3.5); the boxes 3 and 4 are violated.
+% Adaptive repair of one cut (Fig. adaptive-repair) by Hamming-distance lowering
+% (Eq. eq:repair-hamming). The cut built at box i = 2 is evaluated at the other
+% solved boxes; where it exceeds v - delta, the excess r_{i,j} determines
+% t_i = max_{r_{i,j} > 0} r_{i,j} / d(alpha^(i), alpha^(j)). Every box
+% alpha != alpha^(i) is then lowered by t_i * d(alpha^(i), alpha) and never
+% raised.
+% Values: v = (5.2, 3.2, 4.2, 2.4, 3.6, 2.6, 4.6), delta = 0.4,
+% v - delta = (4.8, -, 3.8, 2.0, 3.2, 2.2, 4.2);
+% original cut values: (2.8, 3.2, 5.0, 4.0, 3.0, 2.0, 3.9);
+% Hamming distances from alpha^(i): d = (1, 0, 1, 2, 1, 1, 2);
+% excesses: r_{i,3} = 1.2 (ratio 1.2), r_{i,4} = 2.0 (ratio 1.0) => t_i = 1.2;
+% repaired cut values: (1.6, 3.2, 3.8, 1.6, 1.8, 0.8, 1.5).
 \begin{tikzpicture}
   \begin{axis}[
       width=0.68\linewidth, height=0.4\linewidth,
-      xmin=0.4, xmax=7.6, ymin=0.6, ymax=6.2,
+      xmin=0.4, xmax=7.6, ymin=0.4, ymax=6.2,
       xtick={1,...,7},
       xticklabels={$\alpha^{(1)}$,$\alpha^{(i)}$,$\alpha^{(3)}$,$\alpha^{(4)}$,
                    $\alpha^{(5)}$,$\alpha^{(6)}$,$\alpha^{(7)}$},
@@ -18,38 +25,46 @@
       legend cell align=left,
     ]
     % Margin delta below every observed value.
-    \foreach \j/\v in {1/5.0, 3/4.1, 4/1.8, 5/3.2, 6/2.0, 7/4.4}{
+    \foreach \j/\v in {1/5.2, 3/4.2, 4/2.4, 5/3.6, 6/2.6, 7/4.6}{
       \edef\temp{\noexpand\draw[black!45, thick]
         (axis cs:\j-0.18,\v-0.4) -- (axis cs:\j+0.18,\v-0.4);}
       \temp}
     \addlegendimage{black!45, thick}
     \addlegendentry{$v(\alpha^{(j)}) - \delta$}
     % Cut before the repair, joined to its own box for readability.
-    \foreach \j/\c in {1/1.7, 3/5.1, 4/3.7, 5/2.6, 6/1.6, 7/3.5}{
+    \foreach \j/\c in {1/2.8, 3/5.0, 4/4.0, 5/3.0, 6/2.0, 7/3.9}{
       \edef\temp{\noexpand\draw[black!30, densely dotted]
         (axis cs:2,3.2) -- (axis cs:\j,\c);}
       \temp}
     \addplot[only marks, mark=o, mark size=2.2pt, black]
-      coordinates {(1,1.7) (5,2.6) (6,1.6) (7,3.5)};
+      coordinates {(1,2.8) (5,3.0) (6,2.0) (7,3.9)};
     \addlegendentry{cut, condition satisfied}
     \addplot[only marks, mark=o, mark size=2.2pt, red!75!black, thick]
-      coordinates {(3,5.1) (4,3.7)};
+      coordinates {(3,5.0) (4,4.0)};
     \addlegendentry{cut, condition violated}
     \addplot[only marks, mark=square*, mark size=2pt, blue!70!black]
-      coordinates {(3,3.7) (4,1.4)};
+      coordinates {(1,1.6) (3,3.8) (4,1.6) (5,1.8) (6,0.8) (7,1.5)};
     \addlegendentry{repaired cut}
     \addplot[only marks, mark=*, mark size=2.2pt, black]
-      coordinates {(1,5.0) (2,3.2) (3,4.1) (4,1.8) (5,3.2) (6,2.0) (7,4.4)};
+      coordinates {(1,5.2) (2,3.2) (3,4.2) (4,2.4) (5,3.6) (6,2.6) (7,4.6)};
     \addlegendentry{$v(\alpha^{(j)})$}
-    % Corrections r_ij of the violated conditions.
+    % Lowering t_i * d(alpha^(i), alpha^(j)) at every other solved box.
+    \draw[-{Stealth[length=1.6mm]}, blue!50!white]
+      (axis cs:1,2.65) -- (axis cs:1,1.75);
     \draw[-{Stealth[length=2mm]}, blue!70!black, thick]
-      (axis cs:3,4.95) -- (axis cs:3,3.85);
+      (axis cs:3,4.85) -- (axis cs:3,3.95);
     \draw[-{Stealth[length=2mm]}, blue!70!black, thick]
-      (axis cs:4,3.55) -- (axis cs:4,1.55);
-    \node[font=\footnotesize, anchor=west, blue!70!black] at (axis cs:3.05,4.45)
-      {$r_{i,3}$};
-    \node[font=\footnotesize, anchor=west, blue!70!black] at (axis cs:4.05,2.6)
-      {$r_{i,4}$};
+      (axis cs:4,3.85) -- (axis cs:4,1.75);
+    \draw[-{Stealth[length=1.6mm]}, blue!50!white]
+      (axis cs:5,2.85) -- (axis cs:5,1.95);
+    \draw[-{Stealth[length=1.6mm]}, blue!50!white]
+      (axis cs:6,1.85) -- (axis cs:6,0.95);
+    \draw[-{Stealth[length=1.6mm]}, blue!50!white]
+      (axis cs:7,3.75) -- (axis cs:7,1.65);
+    \node[font=\footnotesize, anchor=west, blue!70!black] at (axis cs:3.06,4.42)
+      {$t_i d_{i,3}$};
+    \node[font=\footnotesize, anchor=west, blue!70!black] at (axis cs:4.06,2.85)
+      {$t_i d_{i,4}$};
     \node[font=\footnotesize, anchor=south] at (axis cs:2,3.35)
       {cut built here};
   \end{axis}

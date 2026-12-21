@@ -74,33 +74,41 @@
 Gradient-based local optimizers are widely used in structural and
 multidisciplinary design optimization, since they scale to large numbers of
 design variables, exploit adjoint sensitivities and handle constraints
-efficiently. However, they converge to a local minimum of the basin of
-attraction containing the initial design. In topology optimization, the
+efficiently \citep{rojaslabanda2015}. However, they converge to a local
+minimum of the basin of attraction containing the initial design, and
+multimodality is common in simulation-based aerodynamic and structural design
+\citep{chernukhin2013}. In topology optimization, the
 non-convexity of the problem is usually mitigated by continuation on the
 penalization or filter parameters, and the dependence of the final design on the
 initial guess is addressed by multistart strategies. Non-gradient approaches
 have been applied to topology optimization, but their cost is several orders of
 magnitude larger for designs of very low resolution \citep{sigmund2011}. More
-recently, deflation techniques have been proposed to compute several distinct
-local minima of a topology optimization problem from a single initial guess
-\citep{papadopoulos2021}. Feature-based methods \citep{wein2020}, such as the
+recently, deflation techniques \citep{papadopoulos2021,baeck2025} as well as
+penalization and stochastic perturbation strategies \citep{yang2019,he2020}
+have been proposed to compute several distinct, competitive local minima of a
+topology optimization problem. Feature-based methods \citep{wein2020}, such as the
 geometry projection method \citep{norato2015}, its generalization
 \citep{coniglio2020} and the moving morphable components \citep{guo2014}, reduce
 the number of design variables
 but increase the non-convexity of the problem, since the geometric parameters of
-the features enter the density field in a highly nonlinear way. Global
-optimality can be certified only for specific classes of structural problems,
-such as truss design problems with discrete variables, for which a review is
-given by \citet{stolpe2016}.
+the features enter the density field in a highly nonlinear way. Sequential
+integer programming methods such as TOBS \citep{sivapuram2018} and SAIP
+\citep{liang2019} employ mixed-integer linear sub-problems directly on binary
+element densities rather than on a partition of continuous geometric
+parameters. Global optimality can be certified only for specific classes of
+structural problems, such as truss design problems with discrete variables, for
+which a review is given by \citet{stolpe2016}.
 
 For general continuous non-convex problems, several classes of global
-optimization methods have been proposed. Stochastic methods based on local
-searches, such as multilevel single linkage \citep{rinnooykan1987} and basin
-hopping \citep{wales1997}, start local optimizations from points selected by
-sampling or by perturbation of the current minimum, and evolution strategies
-such as CMA-ES \citep{hansen2001} adapt a search distribution from the ranking
-of the sampled points. In these methods, the location of the next local search
-is not derived from a model of the problem, and the information provided by the
+optimization methods have been proposed \citep{neumaier2004,locatelli2013}.
+Stochastic methods based on local searches, such as multilevel single linkage
+\citep{rinnooykan1987}, basin hopping \citep{wales1997} and scatter-search
+multistart frameworks such as OQNLP \citep{ugray2007}, start local
+optimizations from points selected by sampling, filtering or perturbation of
+the current minimum, and evolution strategies such as CMA-ES
+\citep{hansen2001} adapt a search distribution from the ranking of the sampled
+points. In these methods, the location of the next local search is not derived
+from a cutting-plane model of the problem, and the information provided by the
 local solutions already obtained is exploited only partially.
 Tunneling methods \citep{levy1985,levygomez1985} are deterministic alternatives
 based on the same local optimizers. A minimization phase, which provides a local
@@ -120,24 +128,28 @@ generalized geometry projection used in Section~\ref{sec:cantilever} belongs to
 the same family of methods, this approach is the most direct competitor of the
 present work for the topology optimization application. Filled function methods
 rely on a similar modification of the objective function around the current minimum \citep{ge1990}. The deflation
-technique applied to topology optimization by \citet{papadopoulos2021} is based
-on the same principle, the known solutions being removed by deflation
-operators. Like the method proposed here, tunneling, filled function and
-deflation methods rely on gradient-based local optimizations and generate a
-sequence of local minima of decreasing value. They differ in the way the next
-starting point is chosen: in tunneling and deflation methods it is obtained by
-solving an auxiliary problem around the last minimum, whereas in the present
-method it is selected by a master problem from the cuts of all the regions
-already explored. Partitioning
+techniques applied to topology optimization by \citet{papadopoulos2021} and
+\citet{baeck2025} are based on the same principle, the known solutions being
+removed by deflation operators or objective penalties. Like the method proposed
+here, tunneling, filled function and deflation methods rely on gradient-based
+local optimizations and generate a sequence of local minima of decreasing
+value. They differ in the way the next starting point is chosen: in tunneling
+and deflation methods it is obtained by solving an auxiliary problem around the
+last minimum, whereas in the present method it is selected by a master problem
+from the cuts of all the regions already explored. Partitioning
 methods divide the design space into boxes and refine the most promising ones.
 DIRECT \citep{jones1993} selects the boxes from an implicit Lipschitz bound,
-as do the diagonal and simplicial Lipschitz partitioning methods
-\citep{sergeyev2017,paulavicius2014},
-multilevel coordinate search \citep{huyer1999} combines a partitioning along the
-coordinates with local searches, and optimistic optimization \citep{munos2011}
-explores a hierarchical partition without knowledge of the smoothness of the
-function. These methods are mostly based on sampling, and the number of boxes
-they generate grows rapidly with the dimension. Deterministic spatial branch and
+with later improvements introducing two-step global--local selection and
+constraint handling \citep{stripinis2018,stripinis2019,jones2021}, as do the
+diagonal and simplicial Lipschitz partitioning methods
+\citep{sergeyev2017,paulavicius2014}. Hybrid partitioning approaches combine
+box subdivision with local searches, including multilevel coordinate search
+\citep{huyer1999} and DIRMIN \citep{liuzzi2010}, which launches gradient-based
+local minimizations from potentially optimal hyper-rectangles of DIRECT, while
+optimistic optimization \citep{munos2011} explores a hierarchical partition
+without knowledge of the smoothness of the function. These methods rely on
+explicitly maintaining a growing set of sub-regions, whose number grows
+rapidly with the dimension. Deterministic spatial branch and
 bound methods, such as $\alpha$BB \citep{androulakis1995,adjiman1998}, provide
 certificates of global optimality by means of convex underestimators, obtained
 by adding to the function a quadratic term which vanishes at the bounds of each
@@ -146,41 +158,56 @@ each box
 \citep{horst1996}, which are seldom available for simulation-based models. In
 Bayesian optimization \citep{jones1998}, the whole history is exploited through
 a surrogate model, at a computational cost that grows cubically with the number
-of samples. Local trust regions \citep{eriksson2019} and learned partitions of
-the design space \citep{wang2020} have been introduced to extend Bayesian
-optimization to larger dimensions and budgets, the partition being used, as in
-the present work, to restrict the search to promising regions.
+of samples. Adjoint sensitivities can be incorporated through gradient-enhanced
+Kriging and Bayesian optimization with gradients
+\citep{wu2017,laurent2019,bouhlel2019}, but the covariance matrix then scales as
+$O\bigl((N(n+1))^3\bigr)$ with the number of samples $N$ and dimension $n$.
+Local trust regions \citep{eriksson2019} and learned partitions of the design
+space \citep{wang2020} have been introduced to extend Bayesian optimization to
+larger dimensions and budgets, the partition being used, as in the present
+work, to restrict the search to promising regions.
 
 The method proposed in this work relies on the decomposition techniques
 developed for mixed-integer nonlinear programming (MINLP)
-\citep{belotti2013}. In outer approximation \citep{duran1986,fletcher1994} and
-generalized Benders decomposition \citep{benders1962,geoffrion1972}, a
-mixed-integer linear master problem is built from linearizations of the
-nonlinear sub-problems obtained for fixed values of the integer variables. Both
-methods are exact for convex problems. For non-convex problems, the
-linearizations may cut off the global optimum, and heuristic extensions, such as
-the augmented penalty approach of \citet{viswanathan1990} or the heuristic
-outer approximation of Bonmin \citep{bonami2008}, or rigorous extensions for
-separable problems \citep{kesavan2004}, have been proposed. Adaptive
-multivariate partitioning \citep{nagarajan2019} refines a partition of the
-domains of the variables within a mixed-integer relaxation, and reaches the
-global optimum of polynomial problems; it is the closest rigorous relative of
-the present approach, in which the partition is fixed and the relaxation is
-replaced by cuts built from local solutions. In local
-branching \citep{fischetti2003}, the search of the master problem is restricted to
-a neighbourhood of the incumbent defined by a Hamming distance on the binary
-variables. In structural optimization, bi-level outer approximation has been
-applied to problems with categorical variables, such as the selection of
-materials and cross-section types, encoded by one-hot vectors
-\citep{barjhoux2020,barjhoux2022}; the continuous variables are optimized in the
-sub-problem by a gradient-based optimizer, and the categorical choices are
-driven by the master problem. This bi-level outer approximation was extended to the optimization of
-composite laminates \citep{garciapis2025thesis,garciapis2025}, in which the
-stacking sequences are selected from catalogues of conventional and
-double--double layups, and manufacturing compatibility between adjacent
-elements and variability control are enforced. Mixed-variable problems have also been addressed
-by Bayesian optimization with dedicated kernels for categorical variables
-\citep{pelamatti2019} or over combinatorial structures \citep{baptista2018}. In these works, however, the categorical variables
+\citep{belotti2013,kronqvist2019}. In outer approximation
+\citep{duran1986,fletcher1994} and generalized Benders decomposition
+\citep{benders1962,geoffrion1972}, a mixed-integer linear master problem is
+built from linearizations of the nonlinear sub-problems obtained for fixed
+values of the integer variables. Both methods are exact for convex problems.
+For non-convex problems, the linearizations may cut off the global optimum.
+Heuristic extensions include the augmented penalty approach of
+\citet{viswanathan1990}, the heuristic outer approximation of Bonmin
+\citep{bonami2008}, polyhedral approximation strategies for non-convex MINLP in
+SHOT \citep{lundell2022} and convexification-based outer approximation in
+MindtPy \citep{peng2024}. Rigorous global extensions rely on structural
+assumptions on the algebraic expressions, such as separability
+\citep{kesavan2004}, piecewise outer approximation for concave and bilinear
+terms \citep{bergamini2008}, non-convex generalized Benders decomposition with
+piecewise convex relaxations \citep{li2011,li2012}, strengthened Lagrangian
+cuts over binary state variables \citep{zou2019}, or adaptive multivariate
+partitioning for polynomial problems \citep{nagarajan2019}. The latter
+piecewise-partitioning methods are the closest rigorous relatives of the
+present approach, in which the simulation is treated as a differentiable black
+box without algebraic expressions or Hessian bounds, the partition is fixed,
+and the convex relaxation is replaced by cuts built from local solutions. In
+local branching \citep{fischetti2003}, later extended to non-convex MINLPs
+within variable neighbourhood search \citep{liberti2011}, the search of the
+master problem is restricted to a neighbourhood of the incumbent defined by a
+Hamming distance on the binary variables. In structural optimization, bi-level
+outer approximation has been applied to problems with categorical variables,
+such as the selection of materials and cross-section types, encoded by one-hot
+vectors \citep{barjhoux2020,barjhoux2022}; the continuous variables are
+optimized in the sub-problem by a gradient-based optimizer, and the categorical
+choices are driven by the master problem. This bi-level outer approximation was
+extended to the optimization of composite laminates
+\citep{garciapis2025thesis,garciapis2025}, in which the stacking sequences are
+selected from catalogues of conventional and double--double layups, and
+manufacturing compatibility between adjacent elements and variability control
+are enforced. Mixed-variable problems have also been addressed by mesh adaptive
+direct search \citep{abramson2009} and by Bayesian optimization with dedicated
+kernels for categorical and hierarchical variables
+\citep{pelamatti2019,saves2024} or over combinatorial structures
+\citep{baptista2018}. In these works, however, the categorical variables
 describe genuine design choices of the problem.
 
 In the present work, this bi-level framework is applied to continuous
@@ -195,7 +222,11 @@ of generalized Benders decomposition \citep{benders1962,geoffrion1972}. The
 exploration of the design space is thus performed by the master problem, which
 ranks the boxes on the basis of the cuts of the boxes already solved, while the
 exploitation is performed by the local optimizer, which retains the use of
-gradients and constraints.
+gradients and constraints. Because the exploration uses the same one-hot
+mixed-integer master formulation as \citet{barjhoux2022} and
+\citet{garciapis2025}, it also offers a unified framework in which continuous
+multimodal exploration can be combined natively with genuine categorical
+variables and combinatorial constraints.
 
 The approach is tractable for two reasons. With one one-hot categorical variable
 per design component, the number of binary variables of the master problem is
@@ -226,8 +257,11 @@ The contributions are the formulation of a multimodal continuous problem as a
 bi-level mixed-integer problem over a Cartesian subdivision, whose master
 problem grows with the sum of the subdivisions, and of the sub-problem in
 normalized variables, whose cut slopes are given by post-optimal analysis
-(Section~\ref{sec:method}); a swept convexity, which sets the safeguard relative
-to the spread of the observed values (Section~\ref{sec:convexification}); and
+(Section~\ref{sec:method}); a Hamming-distance directional cut repair, which
+overcomes the overdetermined failure of the least-squares repair of
+\code{gemseo-bilevel-outer-approximation} without raising cuts at unsolved
+boxes, together with a swept convexity, which sets the safeguard relative to
+the spread of the observed values (Section~\ref{sec:convexification}); and
 answers to the three questions on analytic problems in two to twenty
 dimensions, chosen to separate the problems that the subdivision fits from those
 it does not, with an application to a topology optimization problem with $108$
@@ -437,7 +471,9 @@ $s^{(i)} \gets s^{(i)} + (\kappa/n_c)(2\alpha^{(i)} - 1)$.
 This term, which is implemented in the master problem of
 \code{gemseo-bilevel-outer-approximation} \citep{gemseobilevel}, has the form of the underestimator of the $\alpha$BB method
 \citep{androulakis1995,adjiman1998} applied to the relaxed binary variables,
-whose bounds are $0$ and $1$. It is therefore applied in the space of the box
+whose bounds are $0$ and $1$, and is likewise related to quadratic convex
+reformulations (QCR) of binary programs \citep{billionnet2016,rostami2023}. It
+is therefore applied in the space of the box
 selection and not in that of the design variables $x$. As a consequence, no
 bound on the Hessian of $f$ is available to determine $\kappa$, and the term does
 not become tighter as the boxes become smaller.
@@ -464,7 +500,10 @@ condition~\eqref{eq:adaptive} are defined as
   \label{eq:repair-excess}
 \end{align}
 so that $r_{i,j} > 0$ if and only if the cut built at $\alpha^{(i)}$ violates
-condition~\eqref{eq:adaptive} at $\alpha^{(j)}$. The corrected slope is
+condition~\eqref{eq:adaptive} at $\alpha^{(j)}$. In the adaptive convexification
+implemented in \code{gemseo-bilevel-outer-approximation}
+\citep{garciapis2025thesis,gemseobilevel}, the corrected slope is computed by
+least squares as
 \begin{equation}\label{eq:repair}
   \tilde s^{(i)} = s^{(i)} - D_i\,\mu_i,
   \qquad
@@ -556,13 +595,18 @@ the boxes no longer reflects the landscape.
 \begin{figure}[t]
   \centering
   \input{figures/adaptive_repair.tex}
-  \caption{Adaptive repair of the cut built at the box $\alpha^{(i)}$,
-    schematic. The cut is evaluated at the other solved boxes. Where it exceeds
-    $v(\alpha^{(j)}) - \delta$, condition~\eqref{eq:adaptive} is violated, and
-    the corrected slope lowers it by the excess $r_{i,j}$ to
-    $v(\alpha^{(j)}) - \delta$; its values at the other boxes are unchanged. The
-    dotted segments only join the cut to its own box: since the boxes are
-    vertices of the relaxed polytope, the cut is not a line through them.}
+  \caption{Adaptive repair~\eqref{eq:repair-hamming} of the cut built at the
+    box $\alpha^{(i)}$, schematic. The cut is evaluated at the other solved
+    boxes. Where it exceeds $v(\alpha^{(j)}) - \delta$,
+    condition~\eqref{eq:adaptive} is violated, and the coefficient
+    $t_i = \max_{r_{i,j}>0} r_{i,j}/d_{i,j}$ (with
+    $d_{i,j} = d(\alpha^{(i)},\alpha^{(j)})$) lowers the cut by $t_i\,d_{i,j}$
+    at every box $\alpha^{(j)} \ne \alpha^{(i)}$: the most constraining box
+    ($\alpha^{(3)}$ here) meets $v(\alpha^{(3)}) - \delta$ with equality, every
+    other solved box lies strictly below $v(\alpha^{(j)}) - \delta$, and the
+    cut is never raised. The dotted segments only join the cut to its own box:
+    since the boxes are vertices of the relaxed polytope, the cut is not a line
+    through them.}
   \label{fig:repair}
 \end{figure}
 
@@ -628,7 +672,7 @@ incumbent box $\bar\alpha$:
 where $\alpha_j$ denotes the interval selected for the component $j$, and the
 left-hand side is linear in the one-hot variables. The radius $\Delta$ bounds the Hamming distance between the selected intervals,
 i.e. the number of modified components, and constraint~\eqref{eq:trust} becomes a local branching constraint
-\citep{fischetti2003}. A radius of one admits the boxes which differ from the
+\citep{fischetti2003,liberti2011}. A radius of one admits the boxes which differ from the
 incumbent in a single component, and a radius of $\Delta$ admits
 $\sum_{k=0}^{\Delta}\binom{n}{k}(m-1)^k$ boxes for $n$ components subdivided into
 $m$ intervals each (Online Resource~1, Fig.~\ref{S-fig:trust}). The Hamming distance treats the box
@@ -664,8 +708,9 @@ are used, and the run stops as soon as one of them is met.
     $\eta^\ast > \bar v + \epsilon$, where $\bar v$ denotes the incumbent value
     and $\epsilon = 10^{-4}$ in the experiments: the cut model, as corrected by
     every probe, predicts no improvement within any of the trust regions. Since
-    the repair lowers the cuts only at the boxes already solved, and may raise
-    them elsewhere (Section~\ref{sec:convexification}), this criterion can be
+    correction~\eqref{eq:repair-hamming} enforces condition~\eqref{eq:adaptive}
+    only at the boxes already solved, a cut may still overestimate $v$ at an
+    unsolved box (Section~\ref{sec:convexification}), so this criterion can be
     met while better boxes remain, within or outside the trust regions.
   \item \emph{No new box.} The run stops when a probe, after the ladder has
     been climbed (Section~\ref{sec:convexification}), proposes again a box
@@ -771,9 +816,8 @@ baselines, none of which was used to select the settings: the separable Schwefel
 non-separable Levy function in the form of \citet{levy1985}, in which the term of
 each variable is weighted by a function of the next one, the Lunacek
 bi-Rastrigin function \citep{lunacek2008}, whose two funnels are coupled by a
-minimum, and the Rastrigin and Styblinski--Tang functions rotated about their
-minimizer by a fixed random orthogonal matrix, as in the benchmark of
-\citet{hansen2009bbob}. The sub-problems start at the centre of their box, so
+minimum, and the Rastrigin and Styblinski--Tang functions rotated about their minimizer by a fixed random orthogonal matrix, as in the
+benchmark of \citet{hansen2009bbob,hansen2021}. The sub-problems start at the centre of their box, so
 that a minimizer near this centre, or on a face shared by two boxes, favours the
 method. The bounds of the added functions are therefore chosen so that every
 component of the global minimizer lies between $15$ and $35\%$ or between $65$
@@ -799,11 +843,21 @@ two, i.e.\ the smallest number of binary variables. The baselines are the
 multistart algorithm of GEMSEO with $50$ and $10$ starting points and SLSQP,
 the local optimizer of the sub-problems; CMA-ES \citep{hansen2001,hansen2016},
 without restart and with restarts doubling the population (IPOP-CMA-ES)
-\citep{auger2005}; DIRECT \citep{jones1993}, with and without its local bias;
-multilevel single linkage (MLSL) \citep{rinnooykan1987} with SLSQP; efficient
-global optimization (EGO) \citep{jones1998,lafage2022}, with $500$ evaluations,
-the largest budget compatible with the cost of its surrogate model, in two and
-five dimensions only; and the classic tunneling method
+\citep{auger2005}; DIRECT \citep{jones1993}, with and without its local bias; DIRMIN
+\citep{liuzzi2010}, coupling DIRECT hyper-rectangle partitioning with SLSQP
+local minimizations from the centres of potentially optimal hyper-rectangles
+(assessed as well in a paired-start variant without local search at the domain
+centre to diagnose centre-point bias); multilevel single linkage (MLSL)
+\citep{rinnooykan1987} with SLSQP; efficient global optimization (EGO)
+\citep{jones1998,lafage2022}, with $500$ evaluations, the largest budget
+compatible with the cost of its surrogate model, in two and five dimensions
+only; trust-region Bayesian optimization with restarts (TuRBO-1)
+\citep{eriksson2019}, run with batch size $20$ and a local Gaussian process
+capped at $100$ points for the full budget of $2500$ evaluations in five, ten
+and twenty dimensions; gradient-enhanced EGO using SMT's partial-least-squares
+Kriging surrogate (GEKPLS-EGO) \citep{bouhlel2019,saves2024}, with $200$
+equivalent adjoint evaluations ($100$ gradient-augmented samples) in five and
+ten dimensions; and the classic tunneling method
 \citep{levy1985,levygomez1985}. Their settings are given in Online Resource~1, \emph{Comparison with the baselines in two and five dimensions}; they are fixed choices, not tuned
 on these problems.
 
@@ -816,7 +870,9 @@ the Wilcoxon signed-rank test \citep{wilcoxon1945}, the $p$-values being
 corrected by the Holm procedure \citep{holm1979} over all the comparisons of a
 table. Data profiles \citep{more2009} give the fraction of twenty targets,
 generated with \code{gemseo-benchmark} \citep{gemseobenchmark} from the runs of
-all methods, reached as a function of the number of evaluations; their area is
+the original benchmark pool (kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are
+profiled so that no published target shifts), reached as a function of the
+number of evaluations; their area is
 compared with a $95\%$ bootstrap interval \citep{efron1979} paired over the
 starting points. Since the area pools problems of different difficulty, it is
 given by class of problems, and the success is given problem by problem.
@@ -826,7 +882,13 @@ trust-region radius and the headroom factor of the sweep were selected on the
 four first functions in two and five dimensions, which favours the method on
 them. The initial boxes other than the one containing the starting point are
 drawn with the seed of the starting point, so that the twenty runs of a problem
-start from twenty designs. The cost of the master problem is not included in
+start from twenty designs. The DIRECT, EGO and TuRBO-1 baselines do not use
+gradients, unlike the present method, multistart, DIRMIN, MLSL, GEKPLS-EGO and
+tunneling; because of their cubic surrogate refitting cost, EGO ($500$
+evaluations in five dimensions) and GEKPLS-EGO ($200$ equivalent evaluations in
+five and ten dimensions) are evaluated at smaller budgets than $2500$, and
+constrained DIRECT hybrids \citep{stripinis2019} are not evaluated on the
+bound-constrained analytic suite. The cost of the master problem is not included in
 the budget; the wall-clock time of every run is recorded
 (Appendix~\ref{app:methods}).
 
@@ -945,8 +1007,10 @@ respect to the sub-problems that the budget allows: the random choice decreases
 the area significantly in five, ten and twenty dimensions, and not in two, and
 changes the success significantly in no dimension. The slopes of the cuts
 contribute to the area in five dimensions only; in ten and twenty dimensions,
-the ranking of the boxes rests on the observed values, through the repair,
-rather than on the post-optimal slopes.
+where only two intervals per variable are used and local minima often lie
+strictly inside the boxes, the post-optimal slopes~\eqref{eq:slope-normalized}
+vanish in those components and the ranking of the boxes rests on the observed
+values, through the repair, rather than on the slopes.
 \subsection{Problems on which the method reaches the global minimum (Q2)}\label{sec:q2}
 
 The number of starting points from which each method reaches the global minimum
@@ -956,7 +1020,7 @@ are given in Appendix~\ref{app:methods}. Three groups of problems appear.
 
 \begin{table}[t]
   \centering
-  \caption{Number of starting points out of twenty from which the global minimum is reached, with $2500$ evaluations: single local run (loc.), method with two and ten intervals per variable, and best of the baselines. The marks apply to the configuration compared with the baselines, ten intervals in five dimensions and two in ten and twenty: $^+$ significantly more often than every baseline, $^-$ significantly less often than at least one, after Holm correction. Shaded: locally easy. In five dimensions, EGO is run with $500$ evaluations.}
+  \caption{Number of starting points out of twenty from which the global minimum is reached, with $2500$ evaluations: single local run (loc.), method with two and ten intervals per variable, and best of the baselines (including DIRMIN, TuRBO-1 and GEKPLS-EGO). The marks apply to the configuration compared with the baselines, ten intervals in five dimensions and two in ten and twenty: $^+$ significantly more often than every baseline, $^-$ significantly less often than at least one, after Holm correction. Shaded: locally easy. EGO is run with $500$ evaluations in five dimensions, and GEKPLS-EGO with $200$ equivalent evaluations in five and ten dimensions.}
   \label{tab:classes}
   \small
   \setlength{\tabcolsep}{4pt}
@@ -968,15 +1032,15 @@ are given in Appendix~\ref{app:methods}. Three groups of problems appear.
     \midrule
     \multicolumn{13}{l}{\emph{separable}} \\
     Rastrigin & 0 & 0 & 11 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
-    Styblinski--Tang & 1 & 19 & 20 & 20 & 0 & 20$^+$ & 9 & 2 & 0 & 17$^+$ & 2 & 0 \\
+    Styblinski--Tang & 1 & 19 & 20 & 20 & 0 & 20 & 9 & 20 & 0 & 17 & 2 & 20 \\
     Schwefel & 0 & 10 & 4 & 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
     Michalewicz & 1 & 0 & 9 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
     \midrule
     \multicolumn{13}{l}{\emph{not separable}} \\
-    Ackley & 0 & 0 & 4$^-$ & 19 & 0 & 0$^-$ & 0 & 20 & 0 & 0 & 0 & 0 \\
-    Griewank & 0 & 0 & 0 & 0 & 3 & 0$^-$ & 0 & 20 & \cellcolor{black!12}15 & 0$^-$ & 0 & 20 \\
+    Ackley & 0 & 0 & 4$^-$ & 20 & 0 & 0$^-$ & 0 & 20 & 0 & 0 & 0 & 0 \\
+    Griewank & 0 & 0 & 0$^-$ & 20 & 3 & 0$^-$ & 0 & 20 & \cellcolor{black!12}15 & 0$^-$ & 0 & 20 \\
     Levy & 6 & 20 & 19 & 20 & 5 & 18 & 0 & 20 & \cellcolor{black!12}13 & 0$^-$ & 0 & 20 \\
-    Lunacek & 0 & 16 & 7 & 0 & 0 & 14$^+$ & 0 & 1 & 0 & 2 & 0 & 0 \\
+    Lunacek & 0 & 16 & 7$^-$ & 20 & 0 & 14 & 0 & 20 & 0 & 2$^-$ & 0 & 20 \\
     rotated Rastrigin & 0 & 0 & 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
     rotated Styblinski--Tang & \cellcolor{black!12}15 & 20 & 17 & 20 & 0 & 19 & 0 & 9 & 0 & 0 & 0 & 1 \\
     \bottomrule
@@ -985,28 +1049,79 @@ are given in Appendix~\ref{app:methods}. Three groups of problems appear.
 \paragraph{Problems on which the method is better.} With ten intervals
 per variable in five dimensions, the method reaches the global minimum of the
 Rastrigin and Michalewicz functions from eleven and nine starting points,
-against none and at most one for any baseline; against each baseline, the exact
-McNemar test gives $p = 0.001$ for the Rastrigin function and $p \le 0.022$ for
-the Michalewicz function, which are not significant after the Holm correction
-over the ten problems and the nine baselines. On the Schwefel function, it
-reaches the minimum from four starting points with ten intervals and from ten
-with two, against at most two for the baselines. With two intervals per
+against none and at most one for any baseline (including DIRMIN, TuRBO-1 and
+GEKPLS-EGO); against each baseline, the exact McNemar test gives $p = 0.001$
+for the Rastrigin function and $p \le 0.022$ for the Michalewicz function
+($p = 0.0039$ against DIRMIN, TuRBO-1 and GEKPLS-EGO), which are not
+significant after the Holm correction over the ten problems and the twelve
+baselines. On the Schwefel function, it reaches the minimum from four starting
+points with ten intervals and from ten with two, against at most two for the
+baselines ($0/20$ for DIRMIN, TuRBO-1 and GEKPLS-EGO). With two intervals per
 variable, which separate the two basins per variable of the Styblinski--Tang
 function, it reaches the minimum of this function from twenty starting points in
-ten dimensions and seventeen in twenty, against at most two for the baselines, a
-significant difference against every baseline in both dimensions. The two
-funnels of the Lunacek function are centred on the diagonal, at $2.5$ and at
-$\mu < 0$ in every component, on either side of the middle of the bounds: two
-intervals per variable separate them. The method with two intervals reaches the
-minimum of this function from sixteen starting points in five dimensions and
-fourteen in ten, against at most one for the baselines, a significant difference
-against every baseline in ten dimensions; with ten intervals, the configuration
-compared in five dimensions reaches it from seven, which is not significant
-after the correction. On the rotated Styblinski--Tang function in ten
-dimensions, the method reaches the minimum from nineteen starting points, against
-at most nine for the baselines, a significant difference against five of the
-eight baselines. Two of these functions, the Rastrigin and Styblinski--Tang
-functions, were used to select the settings of the method; the others were not.
+ten dimensions and seventeen in twenty, significantly more often than every
+baseline except DIRMIN ($10/11$ in ten dimensions and $9/10$ in twenty, against
+at most $2/20$ and $0/20$ for the other baselines). The two funnels of the
+Lunacek function are centred on the diagonal, at $2.5$ and at $\mu < 0$ in every
+component, on either side of the middle of the bounds: two intervals per
+variable separate them. The method with two intervals reaches the minimum of
+this function from sixteen starting points in five dimensions and fourteen in
+ten, significantly more often than every baseline except DIRMIN in ten
+dimensions ($10/11$, against at most $1/20$ for the other baselines); with ten
+intervals, the configuration compared in five dimensions reaches it from seven.
+On the rotated Styblinski--Tang function in ten dimensions, the method reaches
+the minimum from nineteen starting points, against at most nine for the
+baselines (CMA-ES) and $0/20$ for DIRMIN, TuRBO-1 and GEKPLS-EGO, a significant
+difference against eight of the eleven baselines (including DIRMIN, TuRBO-1 and
+GEKPLS-EGO, each $p_{\text{Holm}} = 0.0004$). Two of these functions, the
+Rastrigin and Styblinski--Tang functions, were used to select the settings of
+the method; the others were not.
+
+\paragraph{DIRMIN and sensitivity to the domain centre.} Among all baselines,
+DIRMIN achieves the largest overall data-profile area ($0.76$, $0.73$ and
+$0.72$ in five, ten and twenty dimensions) at low wall-clock cost ($0.19$ to
+$0.22\text{ s}$ per run), solving the Styblinski--Tang, Levy and Lunacek
+functions from all twenty starting points in every dimension. However, a closer
+inspection reveals a strong domain-centre effect: although the bounds of
+Appendix~\ref{app:problems} are asymmetric so that the minimizers do not fall on
+grid faces or sub-box centres, the midpoint $(L+U)/2$ of the Styblinski--Tang
+domain ($[-4.9,5.1]^n$, centre $+0.1$) still lies strictly below the saddle
+point $+0.1567$ separating the global well ($-2.9035$) from the decoy well
+($+2.7468$), and the midpoint of the Lunacek domain ($[-3.8,6.2]^n$, centre
+$+1.2$) lies on the side of the global funnel ($+2.5$). A single SLSQP run from
+the domain centre therefore reaches both global minima in any dimension. When
+local search at the domain centre is replaced by the paired random starting
+point (paired-start DIRMIN, Appendix~\ref{app:methods}), DIRMIN drops from
+$20/20$ to $0/20$ on Ackley in ten dimensions and on Griewank in five, while
+its first axis-aligned trisection still hits Styblinski--Tang and Lunacek.
+Conversely, shifting the bounds so that the midpoint enters a decoy basin
+causes canonical DIRMIN to fail: on the shifted Styblinski--Tang bounds
+$[-4.6,5.4]^n$ (centre $+0.4 > 0.1567$), DIRMIN fails in twenty dimensions
+(final gap $113.1$, eight coordinates in the wrong well); on mirrored Lunacek
+bounds $[-6.2,3.8]^n$ (centre $-1.2$), DIRMIN fails in five, ten and twenty
+dimensions (gaps $5.51$, $10.9$ and $20.2$); and on rotated Styblinski--Tang in
+ten dimensions, where rotation breaks alignment with axis-aligned trisection,
+DIRMIN collapses to $0/20$ ($1/20$ paired-start, median gap $28.3$) whereas box
+subdivision reaches $19/20$.
+
+\paragraph{Bayesian optimization baselines (TuRBO-1 and GEKPLS-EGO).} By
+restricting its Gaussian process to a local trust region (capped at $100$
+points, batch size $20$), TuRBO-1 reduces the median wall-clock time by an
+order of magnitude compared with global EGO ($18$ to $21\text{ s}$ for $2500$
+evaluations against $390\text{ s}$ for $500$ evaluations) and remains tractable
+in ten and twenty dimensions. In five dimensions, it reaches a data-profile area
+of $0.59$ and solves rotated Styblinski--Tang ($20/20$), Styblinski--Tang
+($9/20$) and Levy ($1/20$); in ten and twenty dimensions, however, without
+gradients to polish to $10^{-4}$ or global outer-approximation cuts to escape
+decoy basins, it reaches $0/20$ on every problem (areas $0.40$ and $0.28$).
+GEKPLS-EGO exploits exact gradients but still requires $28\text{ s}$ per run for
+only $200$ equivalent adjoint evaluations ($100$ points) in five and ten
+dimensions; at this budget it solves only the locally easy rotated
+Styblinski--Tang function in five dimensions ($20/20$) and $0/20$ on all other
+problems in five and ten dimensions (areas $0.22$ and $0.08$), confirming
+empirically that gradient-enhanced global Kriging targets expensive
+very-small-budget smooth objectives rather than multimodal search at $2500$
+evaluations.
 
 \paragraph{Problems solved by no method.} No method but the method with ten
 intervals per variable in five dimensions, from two starting points, reaches
@@ -1021,46 +1136,52 @@ starting points.
 \paragraph{Problems solved by local searches or by CMA-ES.} The Levy and
 Griewank functions in twenty dimensions and the rotated Styblinski--Tang function
 in five dimensions are locally easy: a single SLSQP run reaches their minimum
-from at least half of the starting points. The multistart algorithm and MLSL then
+from at least half of the starting points. The multistart algorithm, MLSL and
+DIRMIN then
 reach the minimum of the first two from every starting point, and the method
 from none, a significant difference: each box is solved once, from its centre,
 which removes the diversity of the starting points on which the multistart
 approaches rely. With ten intervals per variable, the method reaches the
 minimum of the rotated Styblinski--Tang function in five dimensions from
-seventeen starting points, against twenty for eight of the nine baselines, a
+seventeen starting points, against twenty for eleven of the twelve baselines, a
 difference which is not significant, and with two intervals from all. The
 Griewank function in ten dimensions is solved from nineteen and twenty starting
 points by the multistart algorithm and MLSL, and by the method from none. The
 Ackley function is not locally easy, but its global trend is followed by CMA-ES,
 which reaches its minimum from nineteen or twenty starting points in five and ten
-dimensions, significantly more often than the method in both dimensions. On the
+dimensions (and by canonical DIRMIN from twenty via its centre point),
+significantly more often than the method in both dimensions. On the
 Levy function in five and ten dimensions, which is not locally easy, the method
 and the best baselines reach the minimum from at least eighteen starting points.
 
 \begin{table}[t]
   \centering
-  \caption{Area under the data profile of the configuration compared with the baselines, $2500$ evaluations, by class of problems, the rotated Styblinski--Tang function, locally easy in five dimensions, being excluded, and the range of its differences with the areas of the baselines; the differences whose $95\%$ bootstrap interval excludes zero are counted as better or worse.}
+  \caption{Area under the data profile of the configuration compared with the baselines (including DIRMIN, TuRBO-1 and GEKPLS-EGO), $2500$ evaluations ($500$ for EGO in five dimensions, $200$ for GEKPLS-EGO in five and ten dimensions), by class of problems, the rotated Styblinski--Tang function, locally easy in five dimensions, being excluded, and the range of its differences with the areas of the baselines; the differences whose $95\%$ bootstrap interval excludes zero are counted as better or worse.}
   \label{tab:class-areas}
   \small
   \begin{tabular}{llrlcc}
     \toprule
     $n$ & class & area & differences & better & worse \\
     \midrule
-    5 & separable & 0.64 & $+0.11$ to $+0.28$ & 9/9 & 0/9 \\
-    5 & not separable & 0.52 & $-0.15$ to $+0.08$ & 3/9 & 2/9 \\
-    10 & separable & 0.59 & $+0.01$ to $+0.24$ & 7/8 & 0/8 \\
-    10 & not separable & 0.51 & $-0.09$ to $+0.25$ & 3/8 & 4/8 \\
-    20 & separable & 0.52 & $+0.08$ to $+0.33$ & 8/8 & 0/8 \\
-    20 & not separable & 0.42 & $-0.08$ to $+0.21$ & 4/8 & 1/8 \\
+    5 & separable & 0.64 & $+0.02$ to $+0.41$ & 11/12 & 0/12 \\
+    5 & not separable & 0.52 & $-0.30$ to $+0.35$ & 4/12 & 3/12 \\
+    10 & separable & 0.59 & $-0.21$ to $+0.49$ & 9/11 & 1/11 \\
+    10 & not separable & 0.51 & $-0.17$ to $+0.43$ & 5/11 & 5/11 \\
+    20 & separable & 0.52 & $-0.16$ to $+0.33$ & 9/10 & 1/10 \\
+    20 & not separable & 0.42 & $-0.26$ to $+0.21$ & 4/10 & 2/10 \\
     \bottomrule
   \end{tabular}
 \end{table}
 The areas under the data profiles, given by class in Table~\ref{tab:class-areas},
-follow the same pattern. In five and twenty dimensions, the area of the method
-on the separable problems is larger than those of all baselines, by $0.11$ to
-$0.28$ and $0.08$ to $0.33$. In ten dimensions, it is larger than those of seven
-baselines out of eight, the difference with MLSL, $+0.01$ [$-0.03$, $+0.05$],
-being not significant. On the non-separable problems, the differences change
+follow the same pattern. In five dimensions, the area of the method
+on the separable problems ($0.64$) is larger than those of all twelve baselines,
+significantly against eleven of them (including TuRBO-1 by $+0.05$ and
+GEKPLS-EGO by $+0.41$) and marginally against DIRMIN ($+0.02$ [$-0.01$, $+0.05$]).
+In ten and twenty dimensions, it exceeds nine of eleven and nine of ten
+baselines on the separable problems (including TuRBO-1 by $+0.22$ and $+0.28$,
+and GEKPLS-EGO by $+0.49$ in ten dimensions), trailing only DIRMIN ($-0.21$ and
+$-0.16$) and matching MLSL in ten dimensions ($+0.01$ [$-0.03$, $+0.05$]).
+On the non-separable problems, the differences change
 sign between baselines in every dimension.
 
 \paragraph{Evaluations used.} The method stops before the budget is spent on
@@ -1076,26 +1197,30 @@ functions lie near a face or near the centre of a box (Appendix~\ref{app:problem
 where the sub-problems start. With shifted bounds that place them like those of
 the added problems, the method reaches in five dimensions the minimum of the
 Rastrigin function from twelve starting points, against none for the
-baselines, a significant difference, the minimum of the Styblinski--Tang function
-from twenty, as DIRECT and MLSL, and the minimum of the Ackley function from two,
-against nineteen for CMA-ES and IPOP-CMA-ES, a significant difference; no method
-reaches the minimum of the Griewank function (Online Resource~1, \emph{Initial
-design and shifted bounds}). The results on the Rastrigin and Ackley functions
-are therefore close to those obtained with the original bounds, eleven and four
-starting points.
+baselines (including DIRMIN, final gap $1.99$), a significant difference, the
+minimum of the Styblinski--Tang function from twenty, as DIRECT, DIRMIN and
+MLSL, and the minimum of the Ackley function from two, against nineteen for
+CMA-ES and IPOP-CMA-ES and twenty for DIRMIN, a significant difference; no
+method reaches the minimum of the Griewank function (Online Resource~1,
+\emph{Initial design and shifted bounds}). The results on the Rastrigin and
+Ackley functions are therefore close to those obtained with the original bounds,
+eleven and four starting points.
 
 \paragraph{Answer.} The method reaches the global minimum more often than the
 baselines on problems whose basins the subdivision separates with fewer binary
 variables than the sub-problems the budget allows: the separable Rastrigin,
-Michalewicz and Styblinski--Tang functions, and the Lunacek function, whose two
-funnels two intervals per variable separate; in five dimensions, the
+Michalewicz and Schwefel functions in five dimensions, the rotated
+Styblinski--Tang function in ten dimensions ($19/20$ against $0/20$ for DIRMIN,
+TuRBO-1 and GEKPLS-EGO), and---against every baseline except DIRMIN, whose
+success on the original bounds rests on domain-centre proximity and vanishes
+under shifted or mirrored bounds---the Styblinski--Tang function in ten and
+twenty dimensions and the Lunacek function in ten; in five dimensions, the
 differences on the Rastrigin and Michalewicz functions are significant before
 the Holm correction only, and that on the Rastrigin function is significant with
 shifted bounds. This advantage requires a density of the subdivision chosen
 with a knowledge of the basins of the problem: in five dimensions, ten intervals
 per variable are used on the Rastrigin and Michalewicz functions, and two on
-the Schwefel, Lunacek and rotated Styblinski--Tang functions. It is also
-observed on the rotated Styblinski--Tang function in ten dimensions. On problems
+the Schwefel, Lunacek and rotated Styblinski--Tang functions. On problems
 solved by local searches from random points or by CMA-ES, the baselines are
 better, and in twenty dimensions the method reaches the minimum of the Lunacek
 function from two starting points and of no other non-separable problem. In two dimensions, where the method and
@@ -1263,24 +1388,30 @@ sub-problems allowed by the budget: in two dimensions, with $100$ boxes, a
 random choice of the boxes within the trust region is as effective, whereas in
 five, ten and twenty dimensions it decreases the area under the data profile,
 by $0.05$, $0.02$ and $0.02$, without changing the success significantly. The
-slopes of the cuts contribute in five dimensions only; in higher dimensions, the
-ranking of the boxes rests on the observed values, through the repair of the
-cuts.
+slopes of the cuts contribute in five dimensions only; in higher dimensions
+with two intervals per variable, interior local minima yield zero post-optimal
+slopes and the ranking of the boxes rests on the observed values, through the
+repair of the cuts.
 
 (Q2) The method reaches the global minimum more often than the baselines on
 problems whose basins of attraction are separated by the subdivision with fewer
 binary variables than the sub-problems the budget allows: the Styblinski--Tang
 function in ten and twenty dimensions and the Lunacek function in ten with two
-intervals per variable, significantly against every baseline, and the
-Rastrigin and Michalewicz functions in five dimensions with ten intervals, a
-difference significant before the correction for multiple comparisons only.
-This advantage requires a density chosen with a knowledge of the basins: in
-five dimensions, ten intervals per variable suit the Rastrigin and Michalewicz
-functions, and two the Schwefel, Lunacek and rotated Styblinski--Tang functions.
-No method solves the rotated Rastrigin function in ten or twenty dimensions. On
-problems that local searches or CMA-ES solve, such as the Ackley function and,
-in high dimension, the Levy and Griewank functions, the baselines are better,
-since each box is solved once from its centre. In one hundred dimensions, the
+intervals per variable, significantly against every baseline except DIRMIN
+(whose success on the original bounds rests on domain-centre proximity and
+vanishes under shifted bounds in twenty dimensions or mirrored Lunacek bounds),
+the rotated Styblinski--Tang function in ten dimensions ($19/20$ against $0/20$
+for DIRMIN, TuRBO-1 and GEKPLS-EGO, $p_{\text{Holm}} = 0.0004$), and the
+Rastrigin, Schwefel and Michalewicz functions in five dimensions, a difference
+significant before the correction for multiple comparisons only (and
+significant on Rastrigin with shifted bounds). This advantage requires a
+density chosen with a knowledge of the basins: in five dimensions, ten
+intervals per variable suit the Rastrigin and Michalewicz functions, and two
+the Schwefel, Lunacek and rotated Styblinski--Tang functions. No method solves
+the rotated Rastrigin function in ten or twenty dimensions. On problems that
+local searches or CMA-ES solve, such as the Ackley function and, in high
+dimension, the Levy and Griewank functions, the baselines are better, since
+each box is solved once from its centre. In one hundred dimensions, the
 configuration for high dimensions has the largest area once the Griewank
 function, which local searches solve, is excluded.
 
@@ -1288,8 +1419,9 @@ function, which local searches solve, is excluded.
 the units of the objective: it solved the Rastrigin function in two dimensions
 multiplied by $10^{3}$ from twenty starting points, and in five from eight,
 whereas a margin calibrated on the unscaled function solved it from eight and
-four. The swept convexity is not invariant to the scale of the objective, and
-the subdivision density, which determines whether the basins are separated,
+four. The swept convexity is not strictly invariant to the scale of the
+objective because the lower-bound stopping tolerance $\epsilon$ is absolute,
+and the subdivision density, which determines whether the basins are separated,
 still has to be chosen by the user.
 
 On the topology optimization problem, the method obtained a compliance $2\%$
@@ -1305,18 +1437,32 @@ convergence guarantee holds for the configurations used: the runs can stop on
 their own criterion away from the optimum, and an unsuitable safeguard excludes
 boxes without any warning. (iii) The analytic problems are bound constrained,
 their evaluation takes microseconds, and the cost of the master problems, most
-of the wall-clock time of these runs, is not counted in the budget (Appendix~\ref{app:methods}); a comparison with Bayesian
-optimization requires an expensive objective. (iv) Only the classic tunneling
-method was compared among the methods that generate a sequence of local minima,
-and the topology optimization problem was solved once by each method, on a
-single mesh, without recording the time of the master problems.
+of the wall-clock time of these runs, is not counted in the budget
+(Appendix~\ref{app:methods}); while trust-region Bayesian optimization (TuRBO-1)
+was run for the full $2500$-evaluation budget up to twenty dimensions, global
+EGO ($500$ evaluations in five dimensions) and gradient-enhanced GEKPLS-EGO
+($200$ equivalent evaluations in five and ten dimensions) remain restricted to
+smaller budgets by their cubic surrogate refitting cost, so a full comparison
+with global Bayesian optimization requires an expensive objective. (iv) Among
+partitioning--local hybrids, DIRMIN \citep{liuzzi2010} was benchmarked on the
+bound-constrained suite---revealing strong domain-centre sensitivity on
+Styblinski--Tang and Lunacek---whereas constrained DIRECT hybrids
+\citep{stripinis2019} were not tested; only the classic tunneling method was
+compared among the methods that generate a sequence of local minima; and the
+topology optimization problem was solved once by each method, on a single mesh,
+without recording the time of the master problems.
 
 \paragraph{Future work.} A master problem over a growing set of
 boxes, which would keep the cuts when a box is refined and give a lower bound;
-an estimation of the density from the spacing of the basins; subdivisions
-aligned with the principal directions of the problem rather than with the
-coordinates, for non-separable problems; and a comparison on classes of
-generated problems \citep{gaviano2003} and on expensive problems.
+a relative lower-bound tolerance $\epsilon$ scaled by the observed objective
+spread to make the swept convexity scale invariant; an estimation of the
+density from the spacing of the basins; subdivisions aligned with the principal
+directions of the problem rather than with the coordinates, for non-separable
+problems; combining continuous box subdivision with genuine categorical
+variables and combinatorial constraints in the same master problem
+\citep{barjhoux2022,garciapis2025}; and a comparison on classes of generated
+problems \citep{gaviano2003}, on expensive problems, and against constrained
+hybrid partitioning--local solvers \citep{stripinis2019}.
 
 %% ---------------------------------------------------------------------------
 \backmatter
@@ -1332,7 +1478,7 @@ The author declares no competing interests.
 \bmhead{Replication of results}
 The method, the benchmark problems, the baselines and the scripts of every
 experiment are available in the open-source package \code{gemseo-box-subdivision}
-\citep{boxsubdivision}, under the LGPL-3.0 licence. Its repository contains the
+(version~1.1.0) \citep{boxsubdivision}, under the LGPL-3.0 licence. Its repository contains the
 raw results of the runs and the instructions to reproduce every table and
 figure of this article. The topology optimization problem is that of the GGP
 package \citep{ggpcode}.
@@ -1452,7 +1598,8 @@ like those of the added functions but the Michalewicz one.
   \centering
   \caption{Definitions, bounds and global minima of the test problems. Levy:
     $w_i = 1 + (x_i - 1)/4$. Lunacek: $s = 1 - 1/(2\sqrt{n+20} - 8.2)$ and
-    $\mu = -\sqrt{5.25/s}$.}
+    $\mu = -\sqrt{5.25/s}$. The partly multimodal function is used in
+    Online Resource~1.}
   \label{tab:problems}
   \footnotesize\setlength{\tabcolsep}{3pt}
   \begin{tabular}{p{0.2\linewidth}p{0.5\linewidth}p{0.25\linewidth}}
@@ -1476,11 +1623,11 @@ like those of the added functions but the Michalewicz one.
 
 \section{Results per method}\label{app:methods}
 
-The number of starting points from which each method reaches the global minimum of the ten problems is given in Tables~\ref{tab:methods-5} to~\ref{tab:methods-20}, with $2500$ evaluations, EGO being given $500$ in five dimensions, and the area under the data profile of each method over the ten problems. The targets of the data profiles are generated from the runs of all methods on each problem and dimension. The median number of evaluations of the runs of each method is given in Tables~\ref{tab:costs-5} to~\ref{tab:costs-20}; a method stopping on its own criteria can use fewer evaluations than the budget, and CMA-ES completes its last generation, which can exceed the budget by up to $11$ evaluations. The median wall-clock time of the runs of each method is given in Table~\ref{tab:times}; the analytic functions take microseconds to evaluate, so that this time measures the cost of each method itself, mainly that of the master problems for the method. The aborted run is counted as a failure: MLSL on the Michalewicz function in $20$ dimensions from the starting point of seed $1616$.
+The number of starting points from which each method reaches the global minimum of the ten problems is given in Tables~\ref{tab:methods-5} to~\ref{tab:methods-20}, with $2500$ evaluations, EGO being given $500$ in five dimensions and GEKPLS-EGO $200$ equivalent adjoint evaluations in five and ten dimensions, and the area under the data profile of each method over the ten problems. The targets of the data profiles are generated from the original benchmark pool on each problem and dimension and kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are profiled. To isolate the domain-centre effect of DIRMIN (Section~\ref{sec:q2}), the tables also report a paired-start diagnostic variant (\emph{DIRMIN, no centre}) that runs its first local search from the paired random starting point and skips SLSQP at $(L+U)/2$. The median number of evaluations of the runs of each method is given in Tables~\ref{tab:costs-5} to~\ref{tab:costs-20}; a method stopping on its own criteria can use fewer evaluations than the budget, and CMA-ES completes its last generation, which can exceed the budget by up to $11$ evaluations. The median wall-clock time of the runs of each method is given in Table~\ref{tab:times}; the analytic functions take microseconds to evaluate, so that this time measures the cost of each method itself, mainly that of the master problems for the method. The aborted run is counted as a failure: MLSL on the Michalewicz function in $20$ dimensions from the starting point of seed $1616$.
 
 \begin{table}[h]
   \centering
-  \caption{Results per method, $n = 5$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems. ---: not run.}
+  \caption{Results per method, $n = 5$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($500$ evaluations for EGO, $200$ for GEKPLS-EGO). ---: not run.}
   \label{tab:methods-5}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -1496,9 +1643,13 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 0 & 19 & 14 & 0 & 1 & 0 & 20 & 0 & 0 & 20 & 0.58 \\
     DIRECT & 0 & 0 & 20 & 0 & 0 & 0 & 0 & 0 & 0 & 20 & 0.54 \\
     DIRECT, not locally biased & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 20 & 0.51 \\
+    DIRMIN & 0 & 20 & 20 & 20 & 0 & 0 & 20 & 20 & 0 & 20 & 0.76 \\
+    DIRMIN, no centre (diag.) & 0 & 20 & 20 & 0 & 0 & 1 & 20 & 20 & 0 & 20 & 0.71 \\
     MLSL & 0 & 0 & 20 & 0 & 0 & 1 & 20 & 0 & 0 & 20 & 0.56 \\
     tunneling & 0 & 4 & 15 & 0 & 2 & 1 & 16 & 0 & 0 & 20 & 0.52 \\
     EGO & 0 & 0 & 20 & 0 & 0 & 1 & 0 & 0 & 0 & 20 & 0.52 \\
+    TuRBO-1 & 0 & 0 & 9 & 0 & 0 & 0 & 1 & 0 & 0 & 20 & 0.59 \\
+    GEKPLS-EGO & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 20 & 0.22 \\
     single local run & 0 & 0 & 1 & 0 & 0 & 1 & 6 & 0 & 0 & 15 & --- \\
     \bottomrule
   \end{tabular}
@@ -1506,7 +1657,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[h]
   \centering
-  \caption{Results per method, $n = 5$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$. ---: not run.}
+  \caption{Results per method, $n = 5$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($500$ for EGO, $200$ for GEKPLS-EGO). ---: not run.}
   \label{tab:costs-5}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -1522,16 +1673,19 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     DIRECT & 461 & 353 & 2500 & 397 & 1079 & 577 & 791 & 593 & 671 & 2500 \\
     DIRECT, not locally biased & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    DIRMIN & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     MLSL & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     tunneling & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     EGO & 500 & 500 & 500 & 500 & 500 & 500 & 500 & 500 & 500 & 500 \\
+    TuRBO-1 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    GEKPLS-EGO & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{table}[h]
   \centering
-  \caption{Results per method, $n = 10$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems. ---: not run.}
+  \caption{Results per method, $n = 10$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($200$ evaluations for GEKPLS-EGO). ---: not run.}
   \label{tab:methods-10}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -1547,8 +1701,12 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 0 & 20 & 1 & 7 & 0 & 0 & 20 & 0 & 0 & 9 & 0.49 \\
     DIRECT & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.43 \\
     DIRECT, not locally biased & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.30 \\
+    DIRMIN & 0 & 20 & 20 & 0 & 0 & 0 & 20 & 20 & 0 & 0 & 0.73 \\
+    DIRMIN, no centre (diag.) & 0 & 0 & 20 & 4 & 0 & 0 & 20 & 20 & 0 & 1 & 0.65 \\
     MLSL & 0 & 0 & 0 & 20 & 0 & 0 & 20 & 0 & 0 & 1 & 0.59 \\
     tunneling & 0 & 1 & 0 & 3 & 0 & 0 & 7 & 1 & 0 & 6 & 0.46 \\
+    TuRBO-1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.40 \\
+    GEKPLS-EGO & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.08 \\
     single local run & 0 & 0 & 0 & 3 & 0 & 0 & 5 & 0 & 0 & 0 & --- \\
     \bottomrule
   \end{tabular}
@@ -1556,7 +1714,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[h]
   \centering
-  \caption{Results per method, $n = 10$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$. ---: not run.}
+  \caption{Results per method, $n = 10$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($200$ for GEKPLS-EGO). ---: not run.}
   \label{tab:costs-10}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -1572,8 +1730,11 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     DIRECT & 277 & 547 & 417 & 379 & 623 & 561 & 595 & 457 & 469 & 515 \\
     DIRECT, not locally biased & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    DIRMIN & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     MLSL & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     tunneling & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    TuRBO-1 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    GEKPLS-EGO & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 & 200 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1596,8 +1757,11 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 0 & 0 & 0 & 8 & 0 & 0 & 18 & 0 & 0 & 1 & 0.33 \\
     DIRECT & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.27 \\
     DIRECT, not locally biased & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.19 \\
+    DIRMIN & 0 & 0 & 20 & 20 & 0 & 0 & 20 & 20 & 0 & 0 & 0.72 \\
+    DIRMIN, no centre (diag.) & 0 & 0 & 20 & 20 & 0 & 0 & 20 & 20 & 0 & 1 & 0.73 \\
     MLSL & 0 & 0 & 0 & 20 & 0 & 0 & 20 & 0 & 0 & 1 & 0.52 \\
     tunneling & 0 & 0 & 0 & 15 & 0 & 0 & 15 & 0 & 0 & 1 & 0.51 \\
+    TuRBO-1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.28 \\
     single local run & 0 & 0 & 0 & 15 & 0 & 0 & 13 & 0 & 0 & 0 & --- \\
     \bottomrule
   \end{tabular}
@@ -1621,8 +1785,10 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     DIRECT & 119 & 119 & 463 & 119 & 463 & 2500 & 463 & 847 & 329 & 855 \\
     DIRECT, not locally biased & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    DIRMIN & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     MLSL & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     tunneling & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    TuRBO-1 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1631,7 +1797,8 @@ The number of starting points from which each method reaches the global minimum 
   \centering
   \caption{Results per method: median wall-clock time of a run, in seconds, over
     the ten problems and the twenty starting points, with $2500$ evaluations,
-    EGO being given $500$ in five dimensions, each run in one process on one
+    EGO being given $500$ in five dimensions and GEKPLS-EGO $200$ equivalent
+    evaluations in five and ten dimensions, each run in one process on one
     core. The time of the method includes that of its master problems. ---: not
     run.}
   \label{tab:times}
@@ -1648,14 +1815,17 @@ The number of starting points from which each method reaches the global minimum 
     IPOP-CMA-ES & 0.16 & 0.18 & 0.18 \\
     DIRECT & $<0.01$ & $<0.01$ & $<0.01$ \\
     DIRECT, not locally biased & 0.02 & 0.02 & 0.02 \\
+    DIRMIN & 0.19 & 0.19 & 0.22 \\
     MLSL & 0.02 & 0.03 & 0.06 \\
     tunneling & 0.55 & 0.57 & 0.65 \\
     EGO & 390 & --- & --- \\
+    TuRBO-1 & 21 & 19 & 18 \\
+    GEKPLS-EGO & 28 & 28 & --- \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-
+\clearpage
 \end{appendices}
 
 \bibliography{references}
