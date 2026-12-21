@@ -1397,16 +1397,21 @@ repair of the cuts.
 problems whose basins of attraction are separated by the subdivision with fewer
 binary variables than the sub-problems the budget allows: the Styblinski--Tang
 function in ten and twenty dimensions and the Lunacek function in ten with two
-intervals per variable, significantly against every baseline, and the
-Rastrigin and Michalewicz functions in five dimensions with ten intervals, a
-difference significant before the correction for multiple comparisons only.
-This advantage requires a density chosen with a knowledge of the basins: in
-five dimensions, ten intervals per variable suit the Rastrigin and Michalewicz
-functions, and two the Schwefel, Lunacek and rotated Styblinski--Tang functions.
-No method solves the rotated Rastrigin function in ten or twenty dimensions. On
-problems that local searches or CMA-ES solve, such as the Ackley function and,
-in high dimension, the Levy and Griewank functions, the baselines are better,
-since each box is solved once from its centre. In one hundred dimensions, the
+intervals per variable, significantly against every baseline except DIRMIN
+(whose success on the original bounds rests on domain-centre proximity and
+vanishes under shifted bounds in twenty dimensions or mirrored Lunacek bounds),
+the rotated Styblinski--Tang function in ten dimensions ($19/20$ against $0/20$
+for DIRMIN, TuRBO-1 and GEKPLS-EGO, $p_{\text{Holm}} = 0.0004$), and the
+Rastrigin, Schwefel and Michalewicz functions in five dimensions, a difference
+significant before the correction for multiple comparisons only (and
+significant on Rastrigin with shifted bounds). This advantage requires a
+density chosen with a knowledge of the basins: in five dimensions, ten
+intervals per variable suit the Rastrigin and Michalewicz functions, and two
+the Schwefel, Lunacek and rotated Styblinski--Tang functions. No method solves
+the rotated Rastrigin function in ten or twenty dimensions. On problems that
+local searches or CMA-ES solve, such as the Ackley function and, in high
+dimension, the Levy and Griewank functions, the baselines are better, since
+each box is solved once from its centre. In one hundred dimensions, the
 configuration for high dimensions has the largest area once the Griewank
 function, which local searches solve, is excluded.
 
