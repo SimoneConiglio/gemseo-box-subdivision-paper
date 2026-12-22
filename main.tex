@@ -17,7 +17,6 @@
   \IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
   \usepackage[authoryear,round]{natbib}
   \usepackage{authblk}
-  \usepackage[hidelinks]{hyperref}
   \bibliographystyle{plainnat}
   \providecommand{\backmatter}{}
   \providecommand{\bmhead}[1]{\paragraph*{#1}}
@@ -29,11 +28,13 @@
 \ifsnjnl\else\usepackage{amsthm}\fi
 \ifdefined\proposition\else\newtheorem{proposition}{Proposition}\fi
 \usepackage{graphicx}
+\usepackage{array}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{xcolor}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
+\ifsnjnl\else\usepackage[hidelinks]{hyperref}\fi
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit}
 \usepackage{pgfplots}
@@ -331,12 +332,14 @@ problem~\eqref{eq:bilevel} nor necessarily continuous with respect to a
 relaxation of $\alpha$, and the master problem provides no lower bound of
 problem~\eqref{eq:problem}: the method is a heuristic. When nonlinear
 constraints $g(x) \le 0$ are declared at the master level, each sub-problem
-also returns a feasibility indicator $\phi(\alpha^{(i)}) \in \{0,1\}$
-($\phi = 0$ when feasible, $\phi = 1$ when infeasible) together with its
-linearization; in \code{gemseo-bilevel-outer-approximation}, this is enforced
-as an equality feasibility cut on $\phi(\alpha) = 0$ in the master problem, so
-that infeasible boxes are excluded without applying the objective convexity
-margin to feasibility (Section~\ref{sec:convexification}). Meanwhile, an
+also returns a binary feasibility indicator $\phi(\alpha^{(i)}) \in \{0,1\}$
+($\phi = 0$ when feasible, $\phi = 1$ when infeasible); in
+\code{gemseo-bilevel-outer-approximation}~\citep{barjhoux2022}, this is
+enforced in the master problem as an equality feasibility cut on
+$\phi(\alpha) = 0$, initialized with zero slope and repaired across solved
+feasible and infeasible boxes with zero margin, so that infeasible boxes are
+excluded without applying the objective convexity margin to feasibility
+(Section~\ref{sec:convexification}). Meanwhile, an
 infeasible box still returns an objective value and slope evaluated at the
 local solver's final iterate. A box already solved, feasible or not, is not
 solved again: when the master problem proposes it, it is excluded by a no-good
@@ -753,11 +756,11 @@ $\Delta_{\text{eff}} = \lfloor \rho^2 \rfloor$. What differs in the
 Sections~\ref{sec:q2} and~\ref{sec:cantilever} ($m_j = 2$, four probes, swept
 convexity) is therefore the radius schedule rather than the metric: $\rho$
 starts at the diameter of the subdivision ($\sqrt{n_c}$ for $m_j = 2$, so every
-box is initially admitted), shrinks by $0.7$ (halving $\rho^2$ in Hamming
-units) after six stalled iterations down to $1$, expands by $1.2$ when an
-improving box lies within one interval width of $\rho$ ($\rho - d < 1$), and
-spreads the probe radii geometrically from $\max(\rho/(2\sqrt{n_c}), 1)$ to
-$\rho$, where $n_c$ is the number of subdivided components. For $m_j > 2$,
+box is initially admitted), shrinks by $0.7$ (multiplying $\rho^2$ by $0.49$ in
+Hamming units) after six stalled iterations down to $1$, expands by $1.2$ when
+an improving box lies within one interval width of $\rho$
+($\rho - \|c(\alpha) - c(\bar\alpha)\| < 1$), and spreads the probe radii
+geometrically from $\max(\rho/(2\sqrt{n_c}), 1)$ to $\rho$, where $n_c$ is the number of subdivided components. For $m_j > 2$,
 Eq.~\eqref{eq:euclidean} genuinely departs from~\eqref{eq:trust} by weighting
 multi-interval jumps quadratically.
 
@@ -1038,7 +1041,8 @@ box of the global minimizer is solved at the fifth iteration.
     value, range over the starting points of the number of boxes solved, median and range of
     the number of objective-function evaluations (excluding gradient calls,
     unlike the equivalent adjoint evaluations $f + \nabla f$ counted in
-    Tables~\ref{tab:sweep}--\ref{tab:times}), and number of starting
+    Tables~\ref{tab:ablation}--\ref{tab:scaled} and
+    Appendices~\ref{app:methods}--\ref{app:ablations}), and number of starting
     points from which the optimum is reached. The outer approximation uses the
     adaptive repair with a calibrated margin $\delta = 100$, four probes and a
     trust-region radius of two, without evaluation budget; the swept convexity
@@ -1115,7 +1119,7 @@ effect of the number of boxes is not separated from that of the dimension.
     10 & configuration & 0.42 & reference & 0, 0, 20, 0 \\
     10 & random box in the trust region & 0.40 & $-0.02$ [$-0.04$, $-0.01$] & 0, 0, 16, 0 \\
     10 & slopes set to zero & 0.42 & $-0.00$ [$-0.01$, $+0.01$] & 0, 0, 20, 0 \\
-    10 & random slopes & 0.43 & $+0.01$ [$-0.00$, $+0.03$] & 0, 0, 20, 0 \\
+    10 & random slopes & 0.43 & $+0.009$ [$-0.003$, $+0.028$] & 0, 0, 20, 0 \\
     \midrule
     20 & configuration & 0.51 & reference & 0, 0, 17, 0 \\
     20 & random box in the trust region & 0.48 & $-0.02$ [$-0.04$, $-0.01$] & 0, 0, 15, 0 \\
@@ -1529,7 +1533,7 @@ dimensions, as already illustrated by penalized CMA-ES.
     MMA from the initial design                    & 84.03 & 4.4431 & 1   & 761      & 761 \\
     multistart of MMA                              & 82.38 & 4.4235 & 58$^1$ & 35\,296 & 56\,000 \\
     classic tunneling$^2$                          & 82.92 & 4.4299 & --- & 39\,877  & 56\,000 \\
-    box subdivision, ten intervals, Hamming        & 82.07 & 4.4196 & 57$^1$ & 52\,258  & 56\,000 \\
+    box subdivision, ten intervals, Hamming        & 82.07 & 4.4197 & 57$^1$ & 52\,258  & 56\,000 \\
     box subdivision, two intervals, diameter-sched. & 97.09 & 4.5859 & 67$^1$ & 53\,913  & 56\,000 \\
     CMA-ES and IPOP-CMA-ES$^3$                     & 525.07 & 6.2654 & --- & 55\,786 & 56\,000 \\
     \bottomrule
@@ -1823,14 +1827,14 @@ $[-23.8, 39.8]^n$, $[-4.6, 5.4]^n$ and $[-15, 105]^n$, which place every
 minimizer between $15$ and $35\%$ or between $65$ and $85\%$ of its interval,
 like those of the added functions but the Michalewicz one.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Definitions, bounds and global minima of the test problems. Levy:
     $w_i = 1 + (x_i - 1)/4$. Lunacek: $\sigma = 1 - 1/(2\sqrt{n+20} - 8.2)$ and
     $\mu = -\sqrt{5.25/\sigma}$.}
   \label{tab:problems}
   \footnotesize\setlength{\tabcolsep}{3pt}
-  \begin{tabular}{p{0.2\linewidth}p{0.5\linewidth}p{0.25\linewidth}}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.5\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}}
     \toprule
     problem & definition & bounds; minimum \\
     \midrule
@@ -1852,7 +1856,7 @@ like those of the added functions but the Michalewicz one.
 
 The number of starting points from which each method reaches the global minimum of the ten problems is given in Tables~\ref{tab:methods-5} to~\ref{tab:methods-20}, with $2500$ evaluations, EGO being given $500$ in five dimensions and GEKPLS-EGO $200$ equivalent adjoint evaluations in five and ten dimensions, and the area under the data profile of each method over the ten problems. The targets of the data profiles are generated from the original benchmark pool on each problem and dimension and kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are profiled. To isolate the domain-centre effect of DIRMIN (Section~\ref{sec:q2}), the tables also report a paired-start diagnostic variant (\emph{DIRMIN, no centre}) that runs its first local search from the paired random starting point and skips SLSQP at $(L+U)/2$. The median number of evaluations of the runs of each method is given in Tables~\ref{tab:costs-5} to~\ref{tab:costs-20}; a method stopping on its own criteria can use fewer evaluations than the budget, and CMA-ES completes its last generation, which can exceed the budget by up to $11$ evaluations. The median wall-clock time of the runs of each method is given in Table~\ref{tab:times}; the analytic functions take microseconds to evaluate, so that this time measures the cost of each method itself, mainly that of the master problems for the method. The aborted run is counted as a failure: MLSL on the Michalewicz function in $20$ dimensions from the starting point of seed $1616$.
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 5$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($500$ evaluations for EGO, $200$ for GEKPLS-EGO). ---: not applicable.}
   \label{tab:methods-5}
@@ -1882,7 +1886,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 5$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($500$ for EGO, $200$ for GEKPLS-EGO).}
   \label{tab:costs-5}
@@ -1911,7 +1915,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 10$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($200$ evaluations for GEKPLS-EGO). ---: not applicable.}
   \label{tab:methods-10}
@@ -1940,7 +1944,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 10$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($200$ for GEKPLS-EGO).}
   \label{tab:costs-10}
@@ -1968,7 +1972,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 20$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems. ---: not applicable.}
   \label{tab:methods-20}
@@ -1996,7 +2000,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method, $n = 20$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$.}
   \label{tab:costs-20}
@@ -2023,7 +2027,7 @@ The number of starting points from which each method reaches the global minimum 
   \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[ht]
   \centering
   \caption{Results per method: median wall-clock time of a run, in seconds, over
     the ten problems and the twenty starting points, with $2500$ evaluations,
@@ -2120,7 +2124,7 @@ configuration) but loses scale invariance (Section~\ref{sec:sweep-results}).
     8 probes                       & 0.77 & $-0.01$ [$-0.04$, $+0.03$]      & 0.44 & $-0.08$ [$-0.11$, $-0.04$] \\
     16 probes                      & 0.80 & $+0.02$ [$-0.02$, $+0.06$]      & 0.34 & $-0.18$ [$-0.22$, $-0.13$] \\
     ladder up to 30                & 0.78 & $+0.01$ [$-0.01$, $+0.03$]      & 0.46 & $-0.05$ [$-0.07$, $-0.03$] \\
-    ladder up to 10                & 0.75 & $-0.02$ [$-0.05$, $+0.00$]      & 0.41 & $-0.10$ [$-0.14$, $-0.06$] \\
+    ladder up to 10                & 0.75 & $-0.025$ [$-0.053$, $+0.002$]   & 0.41 & $-0.10$ [$-0.14$, $-0.06$] \\
     calibrated, margin 100         & 0.79 & $+0.01$ [$-0.01$, $+0.03$]      & 0.50 & $-0.01$ [$-0.05$, $+0.02$] \\
     \bottomrule
   \end{tabular}
