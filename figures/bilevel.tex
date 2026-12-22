@@ -8,8 +8,8 @@
   \node[level] (master) {%
     \textbf{Master problem} (MILP)\\[2pt]
     $\displaystyle\min_{\alpha,\,\eta}\ \eta$\\[2pt]
-    s.t.\ cuts~\eqref{eq:cuts}, one-hot $\alpha$,\\
-    trust region~\eqref{eq:trust}};
+    s.t.\ repaired cuts~\eqref{eq:cuts},\\
+    one-hot $\alpha$, trust region~\eqref{eq:trust}};
   \node[level, right=3.6cm of master] (sub) {%
     \textbf{Sub-problem} (NLP)\\[2pt]
     $\displaystyle v(\alpha^{(i)}) = \min_{x}\ f(x)$\\[2pt]

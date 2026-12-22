@@ -30,7 +30,7 @@
         (axis cs:\j-0.18,\v-0.4) -- (axis cs:\j+0.18,\v-0.4);}
       \temp}
     \addlegendimage{black!45, thick}
-    \addlegendentry{$v(\alpha^{(j)}) - \delta$}
+    \addlegendentry{$v(\alpha^{(l)}) - \delta$}
     % Cut before the repair, joined to its own box for readability.
     \foreach \j/\c in {1/2.8, 3/5.0, 4/4.0, 5/3.0, 6/2.0, 7/3.9}{
       \edef\temp{\noexpand\draw[black!30, densely dotted]
@@ -47,7 +47,7 @@
     \addlegendentry{repaired cut}
     \addplot[only marks, mark=*, mark size=2.2pt, black]
       coordinates {(1,5.2) (2,3.2) (3,4.2) (4,2.4) (5,3.6) (6,2.6) (7,4.6)};
-    \addlegendentry{$v(\alpha^{(j)})$}
+    \addlegendentry{$v(\alpha^{(l)})$}
     % Lowering t_i * d(alpha^(i), alpha^(j)) at every other solved box.
     \draw[-{Stealth[length=1.6mm]}, blue!50!white]
       (axis cs:1,2.65) -- (axis cs:1,1.75);

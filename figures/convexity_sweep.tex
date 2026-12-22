@@ -2,7 +2,7 @@
 % that they are equally spaced on the logarithmic axis; the probe k starts at
 % the rung k with the k-th radius, and the probe 2 climbs one rung because the
 % box it proposed has already been solved.
-\begin{tikzpicture}[x=2.1cm, y=1.0cm, font=\footnotesize]
+\begin{tikzpicture}[x=2.35cm, y=1.0cm, font=\footnotesize]
   % Logarithmic axis of the convexity value.
   \draw[-{Stealth[length=2mm]}] (0.3,0.4) -- (0.3,4.7)
     node[above] {convexity margin $\delta$ ($\log$ scale)};
@@ -13,7 +13,7 @@
   \node[anchor=west, align=left] at (4.62,4)
     {$\delta_4 = \delta_{\max}$\\$= 10\times$ spread of the\\values observed};
   % Probes, each at its own rung and radius.
-  \foreach \k/\radius in {1/{\Delta/2}, 2/{\Delta_2}, 3/{\Delta_3}, 4/{\Delta}}{
+  \foreach \k/\radius in {1/{\max(\Delta/2,1)}, 2/{\Delta_2}, 3/{\Delta_3}, 4/{\Delta}}{
     \node[draw, circle, fill=blue!25, inner sep=2pt] (p\k) at (\k,\k) {};
     \node[below, align=center] at (\k,0.35)
       {probe \k\\radius $\radius$};}

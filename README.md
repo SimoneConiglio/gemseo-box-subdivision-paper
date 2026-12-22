@@ -17,7 +17,6 @@ Nature).
 | material | link |
 |----------|------|
 | Manuscript (PDF) | [main.pdf](https://github.com/SimoneConiglio/gemseo-box-subdivision-paper/blob/main/main.pdf) |
-| Online Resource 1 (PDF) | [supplement.pdf](https://github.com/SimoneConiglio/gemseo-box-subdivision-paper/blob/main/supplement.pdf) |
 | Slides of the talk (HTML) | [index.html](https://simoneconiglio.github.io/gemseo-box-subdivision-talk/presentation/index.html) |
 | The method on one slide (PowerPoint) | [one-pager.pptx](https://github.com/SimoneConiglio/gemseo-box-subdivision-talk/raw/main/presentation/one-pager.pptx) |
 | Narrated video (MP4, 27 min) | [box_subdivision.mp4](https://simoneconiglio.github.io/gemseo-box-subdivision-talk/video/box_subdivision.mp4) |
@@ -25,9 +24,9 @@ Nature).
 
 ## Building
 
-Build: `latexmk -pdf supplement.tex main.tex`. The supplement goes first, since
-the manuscript refers to its figures and tables. `main.pdf` and `supplement.pdf`
-are built from these sources; rebuild them after changing them.
+Build: `latexmk -pdf main.tex`. The manuscript is self-contained (all
+appendices, experimental tables, and proofs are included in `main.tex`).
+`main.pdf` is built from these sources; rebuild it after changing them.
 
 - Without `sn-jnl.cls` the manuscript falls back to the `article` class for
   proofreading.

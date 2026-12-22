@@ -1,22 +1,21 @@
 A bi-level heuristic is proposed for multimodal design optimization with local
-gradient-based solvers. The design space is partitioned into a grid of boxes
-encoded by one categorical variable per component. A mixed-integer master
-problem selects boxes from cuts whose slopes come from post-optimal sensitivity
+gradient-based solvers. The design space is partitioned into a Cartesian grid
+of boxes encoded by one categorical variable per component. A mixed-integer
+master selects boxes from cuts whose slopes come from post-optimal sensitivity
 analysis, and a local optimizer solves each box. Cuts invalid for a non-convex
 value function are lowered by a convexity margin swept over parallel probes
-instead of calibrated. Three questions are examined on ten analytic functions
+rather than calibrated. Three questions are examined on ten analytic functions
 in two to one hundred dimensions. First, the master selects better boxes than
-random choice when boxes outnumber affordable sub-problems. Second, with 2500
-evaluations, the method is compared with multistart, CMA-ES, DIRECT, DIRMIN,
-MLSL, tunneling, EGO, TuRBO-1 and gradient-enhanced Kriging (GEKPLS-EGO). It
-outperforms every baseline except DIRMIN on Styblinski--Tang in ten and twenty
-dimensions and Lunacek in ten, and outperforms every baseline on Rastrigin,
-Schwefel and Michalewicz in five dimensions and rotated Styblinski--Tang in ten
-(19/20 against 0/20 for DIRMIN, TuRBO-1 and GEKPLS-EGO), whereas DIRMIN relies
-on domain-centre proximity and fails under shifted or rotated bounds; this
-requires a basin-adapted subdivision density, and baselines remain better on
-Ackley and locally easy functions. Third, on Rastrigin scaled by $10^{3}$, the
-swept margin reaches the minimum from 20 and 8 of 20 starts in two and five
-dimensions, against 8 and 4 for an unscaled calibrated margin. On a 108-variable
-topology optimization problem, single runs of the method, multistart and
-tunneling agree within 1.1\% in compliance.
+random choice when boxes outnumber affordable sub-problems. Second, with up to
+2500 evaluations, the method is compared against multistart, CMA-ES, DIRECT,
+DIRMIN, MLSL, tunneling, EGO, TuRBO-1 and gradient-enhanced Kriging
+(GEKPLS-EGO). It beats every baseline except DIRMIN on Styblinski--Tang (10D,
+20D) and Lunacek (10D), and beats all baselines on 5D Rastrigin, Schwefel and
+Michalewicz and 10D rotated Styblinski--Tang (19/20 vs.\ at most 9/20 for
+CMA-ES and 0/20 for DIRMIN, TuRBO-1 and GEKPLS-EGO), whereas DIRMIN relies on
+domain-centre proximity and fails under shifted or mirrored bounds; this
+requires a basin-adapted density, and baselines remain better on Ackley and
+locally easy functions. Third, on $10^{3}$-scaled Rastrigin, the swept margin
+reaches 20/20 (2D) and 8/20 (5D), vs.\ 8/20 and 4/20 for an unscaled calibrated
+margin. On a 108-variable topology optimization problem, single runs of the
+method, multistart and tunneling agree within 1.1\% in compliance.
