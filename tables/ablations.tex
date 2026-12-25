@@ -1,0 +1,25 @@
+\begin{tabular}{llrlcc}
+    \toprule
+    $n$ & method & area & difference & reached (R, A, S, G) & median distance (R, A, S, G) \\
+    \midrule
+    2 & configuration & 0.78 & reference & 19, 20, 20, 0 & 0, 0, 0, 0.007 \\
+    2 & random box in the trust region & 0.79 & $+0.01$ [$-0.01$, $+0.04$] & 20, 20, 20, 0 & 0, 0, 0, 0.007 \\
+    2 & slopes set to zero & 0.76 & $-0.02$ [$-0.04$, $+0.01$] & 20, 20, 20, 0 & 0, 0, 0, 0.007 \\
+    2 & random slopes & 0.76 & $-0.01$ [$-0.04$, $+0.01$] & 20, 19, 20, 0 & 0, 0, 0, 0.007 \\
+    \midrule
+    5 & configuration & 0.51 & reference & 11, 4, 20, 0 & 0, 6.01, 0, 0.052 \\
+    5 & random box in the trust region & 0.46 & $-0.05$ [$-0.09$, $-0.01$] & 9, 2, 20, 0 & 0.99, 7.08, 0, 0.092 \\
+    5 & slopes set to zero & 0.47 & $-0.044$ [$-0.084$, $-0.002$] & 7, 2, 20, 0 & 0.99, 7.08, 0, 0.066 \\
+    5 & random slopes & 0.48 & $-0.034$ [$-0.069$, $+0.002$] & 3, 0, 20, 0 & 1.92$^\ast$, 7.08, 0, 0.053 \\
+    \midrule
+    10 & configuration & 0.20 & reference & 0, 0, 9, 0 & 34.3, 17.6, 12.1, 0.81 \\
+    10 & random box in the trust region & 0.27 & $+0.07$ [$+0.04$, $+0.10$] & 0, 0, 19, 0 & 10.5$^\ast$, 14.5$^\ast$, 0, 0.74 \\
+    10 & slopes set to zero & 0.26 & $+0.05$ [$+0.03$, $+0.07$] & 0, 0, 17, 0 & 13.9$^\ast$, 15.3$^\ast$, 0, 0.83 \\
+    10 & random slopes & 0.27 & $+0.06$ [$+0.04$, $+0.09$] & 0, 0, 18, 0 & 14.9$^\ast$, 14.3$^\ast$, 0, 0.76 \\
+    \midrule
+    20 & configuration & 0.18 & reference & 0, 0, 2, 0 & 84.5, 18.4, 27.2, 2.12 \\
+    20 & random box in the trust region & 0.18 & $+0.00$ [$-0.03$, $+0.03$] & 0, 0, 1, 0 & 55.3$^\ast$, 17.6$^\ast$, 64.8, 1.80 \\
+    20 & slopes set to zero & 0.17 & $-0.01$ [$-0.03$, $+0.02$] & 0, 0, 1, 0 & 76.6, 18.3, 47.4, 1.93 \\
+    20 & random slopes & 0.17 & $-0.01$ [$-0.04$, $+0.02$] & 0, 0, 1, 0 & 70.5$^\ast$, 17.9$^\ast$, 55.8, 1.75$^\ast$ \\
+    \bottomrule
+  \end{tabular}
