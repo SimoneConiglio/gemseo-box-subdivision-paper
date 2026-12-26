@@ -52,7 +52,7 @@
   \author*[1]{\fnm{Simone} \sur{Coniglio}}\email{simone.coniglio@airbus.com}
   \affil*[1]{\orgname{Airbus Operations}, \orgaddress{\city{Toulouse}, \country{France}}}
   \abstract{\input{abstract}}
-  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, space partitioning, topology optimization}
+  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, design-space subdivision, topology optimization}
   \maketitle
 \else
   \title{Box-subdivision outer approximation:\\a bi-level mixed-integer method for multimodal design optimization}
@@ -63,7 +63,7 @@
   \begin{abstract}
   \input{abstract}
   \end{abstract}
-  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, space partitioning, topology optimization}
+  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, design-space subdivision, topology optimization}
 \fi
 
 %% ---------------------------------------------------------------------------
@@ -72,9 +72,10 @@
 Gradient-based local optimizers are widely used in structural and
 multidisciplinary design optimization, since they scale to large numbers of
 design variables, exploit adjoint sensitivities and handle constraints
-efficiently \citep{rojaslabanda2015}. However, they converge to a local
-minimum of the basin of attraction containing the initial design, and
-multimodality is common in simulation-based aerodynamic and structural design
+efficiently \citep{rojaslabanda2015}. However, the local minimum to which they
+converge depends on the initial design: it is often, but not always, the
+minimum of the basin of attraction containing this design, since the steps of
+some solvers may leave this basin. Multimodality is common in simulation-based aerodynamic and structural design
 \citep{chernukhin2013}. In topology optimization, the
 non-convexity of the problem is usually mitigated by continuation on the
 penalization or filter parameters, and the dependence of the final design on the
@@ -89,7 +90,18 @@ geometry projection method \citep{norato2015}, its generalization
 \citep{coniglio2020} and the moving morphable components \citep{guo2014}, reduce
 the number of design variables
 but increase the non-convexity of the problem, since the geometric parameters of
-the features enter the density field in a highly nonlinear way. Sequential
+the features enter the density field in a highly nonlinear way. Since the
+layout is then described by a few tens to a few hundreds of parameters, global
+and derivative-free methods have been applied to feature-based formulations
+more often than to density-based ones. Evolutionary and other black-box
+approaches to topology optimization are reviewed by \citet{guirguis2020}; an
+evolutionary level set method based on moving morphable components was applied
+to crashworthiness design by \citet{bujny2018}, and a Kriging-assisted variant of
+this method by \citet{raponi2019}. These approaches require many evaluations of
+the objective function and do not use its gradient. Gradient-based tunneling
+was combined with the geometry projection method by \citet{zhang2018tunneling},
+as discussed below. None of these approaches certifies the global optimality of
+the design. Discrete formulations offer another route: sequential
 integer programming methods such as TOBS \citep{sivapuram2018} and SAIP
 \citep{liang2019} employ mixed-integer linear sub-problems directly on binary
 element densities rather than on a partition of continuous geometric
@@ -261,8 +273,8 @@ boxes, together with a swept convexity, which sets the safeguard relative to
 the spread of the observed values (Section~\ref{sec:convexification}); and
 answers to the three questions on analytic problems in two to one hundred
 dimensions, chosen to separate the problems that the subdivision fits from those
-it does not, with an application to a topology optimization problem with $108$
-design variables (Section~\ref{sec:results}). The method is implemented as an
+it does not, with an application to a feature-based topology optimization
+problem with $108$ design variables (Section~\ref{sec:results}). The method is implemented as an
 open-source plugin of the GEMSEO library \citep{gallard2018,boxsubdivision},
 based on the bi-level outer approximation of \citet{barjhoux2022}
 \citep{gemseobilevel}.
@@ -330,18 +342,14 @@ limit: it is an upper bound of the optimum within the box, not this optimum.
 The function $v$ actually used is therefore neither the value function of
 problem~\eqref{eq:bilevel} nor necessarily continuous with respect to a
 relaxation of $\alpha$, and the master problem provides no lower bound of
-problem~\eqref{eq:problem}: the method is a heuristic. When nonlinear
-constraints $g(x) \le 0$ are declared at the master level, each sub-problem
-also returns a binary feasibility indicator $\phi(\alpha^{(i)}) \in \{0,1\}$
-($\phi = 0$ when feasible, $\phi = 1$ when infeasible); in
-\code{gemseo-bilevel-outer-approximation}~\citep{barjhoux2022}, this is
-enforced in the master problem as an equality feasibility cut on
-$\phi(\alpha) = 0$, initialized with zero slope and repaired across solved
-feasible and infeasible boxes with zero margin, so that infeasible boxes are
-excluded without applying the objective convexity margin to feasibility
-(Section~\ref{sec:convexification}). Meanwhile, an
-infeasible box still returns an objective value and slope evaluated at the
-local solver's final iterate. A box already solved, feasible or not, is not
+problem~\eqref{eq:problem}: the method is a heuristic. This work is restricted
+to problems whose sub-problem has a feasible design in every box. For
+sub-problems without feasible design, the master problem of
+\code{gemseo-bilevel-outer-approximation} provides several mechanisms, among
+which a feasibility cut on a binary indicator returned by each sub-problem and
+cuts on the constraint violation when the feasible set of the sub-problem is
+empty; they are described in its documentation \citep{gemseobilevel} and by
+\citet{garciapis2025thesis}. A box already solved, feasible or not, is not
 solved again: when the master problem proposes it, it is excluded by a no-good
 constraint and the master problem is solved again.
 
@@ -468,6 +476,19 @@ and exclude the global optimum, in which case the master problem converges
 rapidly to a wrong box without any error being reported. Two safeguards are
 therefore considered.
 
+\begin{figure}[tbp]
+  \centering
+  \input{figures/convexification.tex}
+  \caption{Contribution $\kappa\,\alpha_{j,k}(\alpha_{j,k}-1)$ of one relaxed
+    one-hot variable to the convexification term $\kappa \Phi(\alpha)$, for three
+    values of $\kappa$. The term vanishes at the integer values, so that the
+    discrete problem is unchanged, and lowers the relaxation between them by up
+    to $\kappa/4$. In the master problem, whose variables are binary, only its
+    effect on the slopes remains: a cut is lowered by $2\kappa/n_c$ per
+    component changed.}
+  \label{fig:convexification}
+\end{figure}
+
 \paragraph{Convexification constant.} In the first approach, a term which is
 convex with respect to the relaxed one-hot variables and vanishes at every
 integer point is added to the value function:
@@ -491,6 +512,24 @@ is therefore applied in the space of the box
 selection and not in that of the design variables $x$. As a consequence, no
 bound on the Hessian of $f$ is available to determine $\kappa$, and the term does
 not become tighter as the boxes become smaller.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/adaptive_repair.tex}
+  \caption{Adaptive repair~\eqref{eq:repair-hamming} of the cut built at the
+    box $\alpha^{(i)}$, schematic. The cut is evaluated at the other solved
+    boxes. Where it exceeds $v(\alpha^{(l)}) - \delta$,
+    condition~\eqref{eq:adaptive} is violated, and the coefficient
+    $t_i = \max_{r_{i,l}>0} r_{i,l}/d_{i,l}$ (with
+    $d_{i,l} = d(\alpha^{(i)},\alpha^{(l)})$) lowers the cut by $t_i\,d_{i,l}$
+    at every box $\alpha^{(l)} \ne \alpha^{(i)}$: the most constraining box
+    ($\alpha^{(3)}$ here) meets $v(\alpha^{(3)}) - \delta$ with equality, every
+    other solved box lies strictly below $v(\alpha^{(l)}) - \delta$, and the
+    cut is never raised. The dotted segments only join the cut to its own box:
+    since the boxes are vertices of the relaxed polytope, the cut is not a line
+    through them.}
+  \label{fig:repair}
+\end{figure}
 
 \paragraph{Adaptive repair.} In the second approach, the slopes are corrected on
 the basis of the values already computed. For every pair of solved boxes
@@ -572,22 +611,14 @@ every solved box are kept. A selective least-squares variant that enforces
 equalities on a greedy subset of the most violated boxes (falling back to
 non-negative least squares when inconsistent) is compared with
 correction~\eqref{eq:repair-hamming} in Appendix~\ref{app:ablations}; all
-results of this work use correction~\eqref{eq:repair-hamming}. For constrained
-problems, infeasible boxes still contribute an objective value and slope
-(evaluated at the local solver's final iterate) and are included among the
-solved boxes in~\eqref{eq:repair-hamming}, whereas the equality feasibility cut
-on $\phi(\alpha) = 0$ (Section~\ref{sec:method}) is repaired with a zero margin
-($\delta_{\text{feas}} = 0$), so that the objective-unit margin $\delta$ never
-alters box admissibility. Pooling infeasible boxes into objective-cut repair
-and objective-spread estimation is inherited from
-\code{gemseo-bilevel-outer-approximation}; note that on constrained problems
-where infeasible boxes report much lower objective values or extreme penalties
-than feasible ones, this pooling can widen the objective spread and lower
-feasible objective cuts. The corrected slopes $\tilde s^{(i)}$ are then used in
+results of this work use correction~\eqref{eq:repair-hamming}. The corrected slopes $\tilde s^{(i)}$ are then used in
 place of $s^{(i)}$ in the cuts~\eqref{eq:cuts} (Fig.~\ref{fig:repair}).
 
-The two approaches can be combined in principle; they are used separately in
-this work. Since $\Phi = 0$ at every one-hot vector, the only effect of $\kappa$
+The convexification constant and the adaptive repair can be combined in
+principle. In this work, every experiment uses the adaptive
+repair~\eqref{eq:repair-hamming} alone, and the constant
+is used only in the convergence analysis of Appendix~\ref{sec:convergence}.
+Since $\Phi = 0$ at every one-hot vector, the only effect of $\kappa$
 in the master problem is that on the slopes: the cut built at $\alpha^{(i)}$ is
 lowered by $2\kappa/n_c$ for each component in which a box differs from
 $\alpha^{(i)}$, i.e. by up to $2\kappa$. A large value of $\kappa$ therefore
@@ -609,35 +640,18 @@ are dominated by the margin rather than by the observed values, every cut is
 lowered in proportion to the number of components changed, and the ranking of
 the boxes no longer reflects the landscape.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
-  \input{figures/convexification.tex}
-  \caption{Contribution $\kappa\,\alpha_{j,k}(\alpha_{j,k}-1)$ of one relaxed
-    one-hot variable to the convexification term $\kappa \Phi(\alpha)$, for three
-    values of $\kappa$. The term vanishes at the integer values, so that the
-    discrete problem is unchanged, and lowers the relaxation between them by up
-    to $\kappa/4$. In the master problem, whose variables are binary, only its
-    effect on the slopes remains: a cut is lowered by $2\kappa/n_c$ per
-    component changed.}
-  \label{fig:convexification}
-\end{figure}
-
-\begin{figure}[t]
-  \centering
-  \input{figures/adaptive_repair.tex}
-  \caption{Adaptive repair~\eqref{eq:repair-hamming} of the cut built at the
-    box $\alpha^{(i)}$, schematic. The cut is evaluated at the other solved
-    boxes. Where it exceeds $v(\alpha^{(l)}) - \delta$,
-    condition~\eqref{eq:adaptive} is violated, and the coefficient
-    $t_i = \max_{r_{i,l}>0} r_{i,l}/d_{i,l}$ (with
-    $d_{i,l} = d(\alpha^{(i)},\alpha^{(l)})$) lowers the cut by $t_i\,d_{i,l}$
-    at every box $\alpha^{(l)} \ne \alpha^{(i)}$: the most constraining box
-    ($\alpha^{(3)}$ here) meets $v(\alpha^{(3)}) - \delta$ with equality, every
-    other solved box lies strictly below $v(\alpha^{(l)}) - \delta$, and the
-    cut is never raised. The dotted segments only join the cut to its own box:
-    since the boxes are vertices of the relaxed polytope, the cut is not a line
-    through them.}
-  \label{fig:repair}
+  \input{figures/convexity_sweep.tex}
+  \caption{Swept convexity margin $\delta$ of the adaptive repair with four
+    probes, schematic. The values of the
+    ladder are geometric below $\delta_{\max}$, ten times the spread of the
+    objective values over the boxes already solved, and each probe starts at its
+    own value, the radius of its trust region increasing with the value. A probe
+    which proposes a box already solved is given the next value of the ladder,
+    at the cost of one mixed-integer solution and without evaluation of the
+    objective function.}
+  \label{fig:sweep}
 \end{figure}
 
 \paragraph{Swept convexity.} Both $\kappa$ and $\delta$ are expressed in the
@@ -663,8 +677,7 @@ excluded by a no-good constraint and the master problem is solved again at
 $\delta_{\max}$.
 
 The upper bound of the ladder is set to ten times the spread of the finite
-objective values observed over the boxes already solved (including infeasible
-ones):
+objective values observed over the boxes already solved:
 $\delta_{\max} = 10\bigl(\max_i v(\alpha^{(i)}) - \min_i v(\alpha^{(i)})\bigr)$.
 The dimensionless factor of ten (the headroom factor) compensates for the
 underestimation of the spread when the first boxes are few and similar. If
@@ -682,22 +695,13 @@ and the no-good constraint is used only once the ladder is exhausted. The
 headroom factor is dimensionless and can therefore be applied to other
 problems, contrary to an absolute margin; this is assessed on scaled versions
 of the Rastrigin function in Section~\ref{sec:sweep-results}. The sweep does
-not restore the optimality test, since the master problem retains the smallest
-lower bound among the probes, which is degraded by the largest convexity values.
-
-\begin{figure}[t]
-  \centering
-  \input{figures/convexity_sweep.tex}
-  \caption{Swept convexity margin $\delta$ of the adaptive repair with four
-    probes, schematic. The values of the
-    ladder are geometric below $\delta_{\max}$, ten times the spread of the
-    objective values over the boxes already solved, and each probe starts at its
-    own value, the radius of its trust region increasing with the value. A probe
-    which proposes a box already solved is given the next value of the ladder,
-    at the cost of one mixed-integer solution and without evaluation of the
-    objective function.}
-  \label{fig:sweep}
-\end{figure}
+not turn the lower-bound criterion of Section~\ref{sec:stopping} into a test
+of optimality. The lower bound of an iteration is the smallest optimal value
+of the master problems of the probes, and it is given by the probe whose cuts
+are the most lowered, i.e.\ the probe with the largest margin. This bound is
+therefore lower than with a single margin, so that the criterion stops the
+run later; when it does, the incumbent is still not certified, since the cuts
+satisfy condition~\eqref{eq:adaptive} only at the boxes already solved.
 
 \subsection{Trust region of the master problem}\label{sec:trust}
 
@@ -1082,63 +1086,66 @@ region of each probe, or set the slopes of the cuts to zero, or replace them by
 random vectors of the same norm, the other settings being unchanged
 (Table~\ref{tab:ablation}). The random choice provides no lower bound, so that
 these runs stop on the stall, on repeated values or on the budget: this ablation
-is a stochastic local search over the boxes which accepts only improvements. In
-two dimensions, no ablation changes the area or the success significantly: with
-$100$ boxes, the trust region and the probes suffice to explore the
-subdivision. In five dimensions, with $10^5$ boxes, the random choice decreases
-the area by $0.05$ [$0.01$, $0.09$] and the slopes set to zero by $0.044$
-[$0.002$, $0.084$], and the random slopes reach the optimum of the Rastrigin
-function from three starting points instead of eleven, a difference which is
-not significant after the Holm correction. With two subdivisions per variable,
-the random choice decreases the area by $0.02$ [$0.01$, $0.04$] in ten and in
-twenty dimensions, without changing the success significantly, whereas the
-slopes set to zero or random change neither the area nor the success
-significantly. Since the density differs between these configurations, the
-effect of the number of boxes is not separated from that of the dimension.
+is a stochastic local search over the boxes which accepts only improvements.
+The configuration has ten intervals per variable in every dimension, so that
+the number of boxes grows from $10^2$ to $10^{20}$ with the dimension. Since the
+global minimum is reached from no starting point on several of these problems
+in ten and twenty dimensions, the median distance to the global minimum is
+also compared, by a paired signed-rank test with the Holm correction.
+
+In two dimensions, no ablation changes the area, the success or the median
+distance significantly: with $100$ boxes, the trust region and the probes
+suffice to explore the subdivision. In five dimensions, with $10^5$ boxes, the
+random choice decreases the area by $0.05$ [$0.01$, $0.09$] and the slopes set
+to zero by $0.044$ [$0.002$, $0.084$], and the random slopes reach the optimum
+of the Rastrigin function from three starting points instead of eleven, with a
+median distance of $1.92$ instead of $0$, the only significant difference in
+distance in this dimension. In ten dimensions, every ablation increases the
+area, by $0.05$ to $0.07$, and decreases the median distance on the Rastrigin
+and Ackley functions significantly; the random choice reaches the optimum of
+the Styblinski--Tang function from nineteen starting points instead of nine, a
+difference which is not significant after the Holm correction. In twenty
+dimensions, no ablation changes the area significantly, and the random choice
+and the random slopes decrease the median distance on the Rastrigin and Ackley
+functions, the random slopes also on the Griewank function. With two intervals per variable, the density of the configuration
+compared with the baselines in ten and twenty dimensions
+(Section~\ref{sec:q2}), the same ablations give a different picture: the
+random choice decreases the area by $0.02$ [$0.01$, $0.04$] in both dimensions,
+whereas the slopes set to zero or random change it by at most $0.01$, not
+significantly.
 
 \begin{table}[t]
   \centering
-  \caption{Ablations of the master problem, twenty starting points: area under the data profile over the Rastrigin, Ackley, Styblinski--Tang and Griewank functions, paired difference with the configuration (computed prior to rounding) and its $95\%$ bootstrap interval (three decimals where borderline), and number of starting points from which the optimum of these functions is reached. No ablation differs significantly in success after Holm correction. The configuration has ten intervals per variable in two and five dimensions and two in ten and twenty.}
+  \caption{Ablations of the master problem, twenty starting points, ten
+    intervals per variable in every dimension: area under the data profile over
+    the Rastrigin (R), Ackley (A), Styblinski--Tang (S) and Griewank (G)
+    functions, paired difference with the configuration (computed prior to
+    rounding) and its $95\%$ bootstrap interval (three decimals where
+    borderline), number of starting points from which the optimum of these
+    functions is reached, and median distance to the optimum. No ablation
+    differs significantly in success after Holm correction; $^\ast$: median
+    distance significantly different from that of the configuration (paired
+    signed-rank test, Holm correction).}
   \label{tab:ablation}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
-  \begin{tabular}{llrlc}
-    \toprule
-    $n$ & method & area & difference & reached (R, A, S, G) \\
-    \midrule
-    2 & configuration & 0.78 & reference & 19, 20, 20, 0 \\
-    2 & random box in the trust region & 0.79 & $+0.01$ [$-0.01$, $+0.04$] & 20, 20, 20, 0 \\
-    2 & slopes set to zero & 0.76 & $-0.02$ [$-0.04$, $+0.01$] & 20, 20, 20, 0 \\
-    2 & random slopes & 0.76 & $-0.01$ [$-0.04$, $+0.01$] & 20, 19, 20, 0 \\
-    \midrule
-    5 & configuration & 0.51 & reference & 11, 4, 20, 0 \\
-    5 & random box in the trust region & 0.46 & $-0.05$ [$-0.09$, $-0.01$] & 9, 2, 20, 0 \\
-    5 & slopes set to zero & 0.47 & $-0.044$ [$-0.084$, $-0.002$] & 7, 2, 20, 0 \\
-    5 & random slopes & 0.48 & $-0.034$ [$-0.069$, $+0.002$] & 3, 0, 20, 0 \\
-    \midrule
-    10 & configuration & 0.42 & reference & 0, 0, 20, 0 \\
-    10 & random box in the trust region & 0.40 & $-0.02$ [$-0.04$, $-0.01$] & 0, 0, 16, 0 \\
-    10 & slopes set to zero & 0.42 & $-0.00$ [$-0.01$, $+0.01$] & 0, 0, 20, 0 \\
-    10 & random slopes & 0.43 & $+0.009$ [$-0.003$, $+0.028$] & 0, 0, 20, 0 \\
-    \midrule
-    20 & configuration & 0.51 & reference & 0, 0, 17, 0 \\
-    20 & random box in the trust region & 0.48 & $-0.02$ [$-0.04$, $-0.01$] & 0, 0, 15, 0 \\
-    20 & slopes set to zero & 0.50 & $-0.01$ [$-0.02$, $+0.01$] & 0, 0, 17, 0 \\
-    20 & random slopes & 0.50 & $-0.01$ [$-0.02$, $+0.01$] & 0, 0, 18, 0 \\
-    \bottomrule
-  \end{tabular}
+  \input{tables/ablations}
 \end{table}
-\paragraph{Answer.} The master problem contributes when the boxes are many with
-respect to the sub-problems that the budget allows: the random choice decreases
-the area significantly in five, ten and twenty dimensions, and not in two, and
-changes the success significantly in no dimension. The slopes of the cuts
-contribute to the area in five dimensions only; in ten and twenty dimensions,
-where only two intervals per variable are used and local minima often lie
-strictly inside the boxes, the post-optimal slopes~\eqref{eq:slope-normalized}
-vanish in those components and Eq.~\eqref{eq:repair-hamming} reduces to a
-discrete Hamming-distance Lipschitzian underestimator over the solved boxes
-(Section~\ref{sec:convexification}), which still ranks unvisited boxes better
-than uniform random choice.
+\paragraph{Answer.} The contribution of the master problem depends on the
+number of intervals per variable as well as on the number of boxes. With ten
+intervals per variable, the selection by the cuts is better than a random
+choice within the trust region in five dimensions, equivalent in two and twenty
+dimensions, and worse in ten dimensions, where the slopes set to zero or random
+also improve on the configuration. With two intervals per variable in ten and
+twenty dimensions, it is better than a random choice. In this case, local minima
+often lie strictly inside the boxes, the post-optimal
+slopes~\eqref{eq:slope-normalized} vanish in those components, and
+Eq.~\eqref{eq:repair-hamming} reduces to a discrete Hamming-distance
+Lipschitzian underestimator over the solved boxes
+(Section~\ref{sec:convexification}), which ranks unvisited boxes better than a
+uniform random choice. The median distances show differences that the success
+counts do not, since the global minimum is reached from all or none of the
+starting points on most of these problems.
 \subsection{Problems on which the method reaches the global minimum (Q2)}\label{sec:q2}
 
 The number of starting points from which each method reaches the global minimum
@@ -1601,16 +1608,15 @@ with the number of boxes, and the cut slopes are given by post-optimal analysis
 without additional evaluations. The answers to the three questions of the
 introduction are the following.
 
-(Q1) The master problem contributes when the boxes are many with respect to the
-sub-problems allowed by the budget: in two dimensions, with $100$ boxes, a
-random choice of the boxes within the trust region is as effective, whereas in
-five, ten and twenty dimensions it decreases the area under the data profile,
-by $0.05$, $0.02$ and $0.02$, without changing the success significantly. The
-slopes of the cuts contribute in five dimensions only; in higher dimensions
-with two intervals per variable, interior local minima yield zero post-optimal
-slopes and the Hamming-repaired cuts reduce to a discrete Lipschitzian
-underestimator over the solved boxes, which still outperforms uniform random
-selection.
+(Q1) The contribution of the master problem depends on the density of the
+subdivision. With ten intervals per variable, the selection by the cuts is
+better than a random choice of the boxes within the trust region in five
+dimensions, equivalent in two and twenty, and worse in ten, where a random
+choice increases the area under the data profile by $0.07$. With two intervals
+per variable in ten and twenty dimensions, the density used against the
+baselines, a random choice decreases this area by $0.02$; interior local minima
+then yield zero post-optimal slopes, and the Hamming-repaired cuts reduce to a
+discrete Lipschitzian underestimator over the solved boxes.
 
 (Q2) The method reaches the global minimum more often than the baselines on
 problems whose basins of attraction are separated by the subdivision with fewer

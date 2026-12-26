@@ -3,19 +3,19 @@ gradient-based solvers. The design space is partitioned into a Cartesian grid
 of boxes encoded by one categorical variable per component. A mixed-integer
 master selects boxes from cuts whose slopes come from post-optimal sensitivity
 analysis, and a local optimizer solves each box. Cuts invalid for a non-convex
-value function are lowered by a convexity margin swept over parallel probes
-rather than calibrated. Three questions are examined on ten analytic functions
-in two to one hundred dimensions. First, the master selects better boxes than
-random choice when boxes outnumber affordable sub-problems. Second, with up to
-2500 evaluations, the method is compared against multistart, CMA-ES, DIRECT,
-DIRMIN, MLSL, tunneling, EGO, TuRBO-1 and gradient-enhanced Kriging
-(GEKPLS-EGO). It beats every baseline except DIRMIN on Styblinski--Tang (10D,
-20D) and Lunacek (10D), and beats all baselines on 5D Rastrigin, Schwefel and
-Michalewicz and 10D rotated Styblinski--Tang (19/20 vs.\ at most 9/20 for
-CMA-ES and 0/20 for DIRMIN, TuRBO-1 and GEKPLS-EGO), whereas DIRMIN relies on
-domain-centre proximity and fails under shifted or mirrored bounds; this
-requires a basin-adapted density, and baselines remain better on Ackley and
-locally easy functions. Third, on $10^{3}$-scaled Rastrigin, the swept margin
-reaches 20/20 (2D) and 8/20 (5D), vs.\ 8/20 and 4/20 for an unscaled calibrated
-margin. On a 108-variable topology optimization problem, single runs of the
-method, multistart and tunneling agree within 1.1\% in compliance.
+value function are lowered by a convexity margin swept over parallel probes.
+Three questions are examined on ten analytic functions in two to one hundred
+dimensions. First, the master selects better boxes than a random choice in five
+dimensions with ten intervals per variable and in ten and twenty dimensions
+with two, but not in ten and twenty dimensions with ten intervals per
+variable. Second, with the same budget, the
+method is compared with multistart, evolution strategies, Lipschitz
+partitioning, tunneling and Bayesian optimization: it reaches the global
+minimum more often than these baselines on problems whose basins the
+subdivision fits, the only exception being a partitioning method that relies on
+the proximity of the minimum to the centre of the domain, and less often on
+the Ackley function and on problems that a single local optimization already
+solves. Third, on a rescaled objective, the swept margin reaches the global
+minimum more often than a margin calibrated on the unscaled objective. On a 108-variable feature-based topology optimization
+problem, single runs of the method, multistart and tunneling agree within
+1.1\% in compliance.
