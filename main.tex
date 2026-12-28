@@ -641,9 +641,9 @@ ladder below), it approaches a maximin Hamming space-filling criterion inside
 the trust region. The cuts which satisfy condition~\eqref{eq:adaptive} at
 every solved box are kept. A selective least-squares variant that enforces
 equalities on a greedy subset of the most violated boxes (falling back to
-non-negative least squares when inconsistent) is compared with
-correction~\eqref{eq:repair-hamming} in Appendix~\ref{app:ablations}; all
-results of this work use correction~\eqref{eq:repair-hamming}. The corrected slopes $\tilde s^{(i)}$ are then used in
+non-negative least squares when inconsistent) is also considered. The three corrections are compared in Section~\ref{sec:q1}; the
+other results of the outer approximation are obtained with
+correction~\eqref{eq:repair-hamming}. The corrected slopes $\tilde s^{(i)}$ are then used in
 place of $s^{(i)}$ in the cuts~\eqref{eq:cuts} (Fig.~\ref{fig:repair}).
 
 The convexification constant and the adaptive repair can be combined in
@@ -1062,7 +1062,9 @@ budget. The mixed-variable Gaussian processes of
 in the same way, with ordered intervals and with unordered ones. The twelve test
 functions are the ten functions above and the Rastrigin and Ackley functions with
 shifted bounds, in ten and twenty dimensions, with ten intervals per variable and
-twenty seeds that were not used to select any setting.
+twenty seeds that were not used to select any setting. The three corrections of the
+cuts of Section~\ref{sec:convexification} are then compared under the same
+conditions, the values $v$ and the slopes being unchanged.
 
 \paragraph{Boxes against unbounded local searches (Q2).} BOwLS is implemented
 from the article of \citet{gao2020}, which specifies neither the kernel nor the
@@ -1243,13 +1245,40 @@ hyperparameters as well as by the order of the intervals, so that the effect of 
 order alone is not established. NOMAD is worse than the random choice within the trust region on four functions
 in ten dimensions and seven in twenty, and better on two and none.
 
-% TODO: outer approximation, to be completed with the confirmation of the
-% corrections along the differences of the boxes (10 and 20 dimensions, 20 seeds).
 \paragraph{Outer approximation.} With the Hamming
 correction~\eqref{eq:repair-hamming}, the outer approximation is better than a
 random box of the subdivision on eleven and nine functions, but it is better than a random box of
 the trust region on none, and worse on four functions in ten dimensions and
-eight in twenty.
+eight in twenty. This correction is not the only cause
+(Table~\ref{tab:corrections}). It does degrade the selection: the least-squares
+repair~\eqref{eq:repair} is better on five functions in ten dimensions and six in
+twenty, the selective variant on two and two, and neither is worse on any. However, neither
+is better than the random choice within the trust region on any function: the least-squares repair
+is at the same level in ten dimensions and worse on three functions in twenty, and
+the selective variant is worse on one and eight. About half of the runs of the least-squares repair in ten
+dimensions end before the budget is spent, which may lower its results; this is
+the case of five runs only in twenty dimensions, where the conclusion is the same.
+
+\begin{table}[t]
+  \centering
+  \caption{Corrections of the cuts of the outer approximation (OA), ten intervals
+    per variable, twelve functions and twenty seeds: mean rank among the five solvers of the
+    table, number of runs reaching the optimum out of $240$, number of runs ending
+    before $2300$ evaluations, and number of functions on which the solver is
+    significantly better/worse than a random box of the trust region and than the
+    outer approximation with the Hamming correction.}
+  \label{tab:corrections}
+  \scriptsize\setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    & \multicolumn{5}{c}{$n = 10$} & \multicolumn{5}{c}{$n = 20$} \\
+    \cmidrule(lr){2-6}\cmidrule(lr){7-11}
+    master solver & rank & optima & early & trust r. & Hamming & rank & optima & early & trust r. & Hamming \\
+    \midrule
+    \tabinput{tables/corrections}
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \paragraph{Answer.} For the same boxes and the same budget, the choice of the
 master solver changes the number of runs reaching the optimum from fewer than
@@ -1504,8 +1533,8 @@ dimensions, as already illustrated by penalized CMA-ES.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/cantilever_ggp.png}
-  \caption{Short cantilever problem. Top: best feasible designs obtained by each
-    method. Bottom: best feasible compliance as a function of the number of
+  \caption{Short cantilever problem; box subdivision with the outer approximation as
+    the master solver. Top: best feasible designs obtained by each method. Bottom: best feasible compliance as a function of the number of
     designs evaluated, on a logarithmic axis; the curve of the multistart
     approach coincides with that of MMA up to $761$ designs, that of the classic
     tunneling method is drawn at the minima it finds, and that of the
@@ -1559,100 +1588,75 @@ the initial box centre rather than the outer-approximation master.
 %% ---------------------------------------------------------------------------
 \section{Discussion and conclusions}\label{sec:conclusion}
 
-A box-subdivision outer approximation method has been presented, in which a
-mixed-integer master problem over one-hot box selections chooses the regions of
-the design space, and a gradient-based local optimizer solves the problem within
-each of them. The master problem grows with the sum of the subdivisions, not
-with the number of boxes, and the cut slopes are given by post-optimal analysis
-without additional evaluations. The answers to the three questions of the
-introduction are the following.
+A bi-level formulation has been presented, in which the design space of a
+continuous multimodal problem is divided into boxes, a gradient-based local
+optimizer solves the problem within each box, and an integer master problem selects
+the boxes. The formulation does not prescribe the master solver, and several of
+them have been compared for the same boxes and the same budget. The answers to the
+three questions of the introduction are the following.
 
-(Q1) The contribution of the master problem depends on the density of the
-subdivision. With ten intervals per variable, the selection by the cuts is
-better than a random choice of the boxes within the trust region in five
-dimensions, equivalent in two and twenty, and worse in ten, where a random
-choice increases the area under the data profile by $0.07$. With two intervals
-per variable in ten and twenty dimensions, the density used against the
-baselines, a random choice decreases this area by $0.02$; interior local minima
-then yield zero post-optimal slopes, and the Hamming-repaired cuts reduce to a
-discrete Lipschitzian underestimator over the solved boxes.
+(Q1) The choice of the master solver is decisive. With ten intervals per variable,
+the surrogate master reaches the global minimum in $189$ runs of $240$ in ten
+dimensions and $152$ in twenty, and it is the only solver that is better than a
+random box of the trust region on most functions without being worse on any in both
+dimensions. RBFOpt, used with its default settings, is the closest. The outer
+approximation, although its slopes are obtained without additional evaluations, is not
+better than this random choice on any function, whichever of the three corrections
+of its cuts is used. The random choice within a trust region is therefore a
+necessary reference: compared with a random box of the whole subdivision only, the outer
+approximation would have appeared efficient.
 
-(Q2) The method reaches the global minimum more often than the baselines on
-problems whose basins of attraction are separated by the subdivision with fewer
-binary variables than the sub-problems the budget allows: the Styblinski--Tang
-function in ten and twenty dimensions and the Lunacek function in ten with two
-intervals per variable, significantly against every baseline except DIRMIN
-(whose success on the original bounds rests on domain-centre proximity and
-vanishes under shifted bounds in twenty dimensions or mirrored Lunacek bounds),
-the rotated Styblinski--Tang function in ten dimensions ($19/20$ against at
-most $9/20$ for CMA-ES and $0/20$ for DIRMIN, TuRBO-1 and GEKPLS-EGO,
-$p_{\text{Holm}} = 0.0004$), and the Rastrigin, Schwefel and Michalewicz
-functions in five dimensions, a difference significant before the correction
-for multiple comparisons only (and significant on Rastrigin with shifted
-bounds). This advantage requires a density chosen with a knowledge of the
-basins (guided by $\sum_j (m_j - 1) \lesssim B / c_{\text{sub}}$,
-Section~\ref{sec:density}): in five dimensions, ten intervals per variable suit
-the Rastrigin and Michalewicz functions, and two the Schwefel, Lunacek and
-rotated Styblinski--Tang functions. No method solves the rotated Rastrigin
-function in ten or twenty dimensions. On problems that local searches or CMA-ES
-solve, such as the Ackley function and, in high dimension, the Levy and
-Griewank functions, the baselines are better, since each box is solved once
-from its centre. In one hundred dimensions, the diameter-scheduled
-high-dimensional configuration attains the smallest median final distances on
-Rastrigin and Styblinski--Tang and the largest area once Griewank is excluded
-among all baselines evaluated at $n = 100$.
+(Q2) Compared with Bayesian optimization over the starting points of unbounded
+local searches, the selection of boxes is better on six to nine functions of
+twelve and worse on two at most. The number of runs reaching the optimum
+depends strongly on the number of intervals, and ten intervals are favourable to the
+functions considered.
 
-(Q3) The swept convexity removes the only parameter of the method expressed in
-the units of the objective: it solved the Rastrigin function in two dimensions
-multiplied by $10^{3}$ from twenty starting points, and in five from eight,
-whereas a margin calibrated on the unscaled function solved it from eight and
-four. The swept convexity is not strictly invariant to the scale of the
-objective because the lower-bound stopping tolerance $\epsilon$ and SLSQP's
-\code{ftol\_abs} are absolute, and the subdivision density, which determines
-whether the basins are separated, still has to be chosen by the user.
+(Q3) Compared with established global optimization methods, the method with ten
+intervals reaches the global minimum more often on functions with many regularly
+distributed minima, such as the Rastrigin and Schwefel functions. The established methods are preferable
+when a global trend can be followed or when many local searches suffice. The
+rotated Rastrigin and the Michalewicz functions are solved by no method in ten and
+twenty dimensions.
 
-On the topology optimization problem, the ten-interval method obtained a
-compliance $2.3\%$ below that of MMA from the initial design, within $1.1\%$ of
-multistart and classic tunneling, most of this decrease being obtained by its
-first sub-problem; on a single run of each method and with an unknown global
-optimum, no advantage can be claimed.
+On the topology optimization problem, the surrogate master obtained the lowest
+compliance, $3.1\%$ below that of MMA from the initial design. Since the
+selection of the boxes at random gives compliances at most $1.2\%$ higher, and multistart a compliance $1.2\%$ higher, with a single run
+per setting, no advantage of the master solver, or of the subdivision, can be
+claimed on this problem.
 
-\paragraph{Limitations.} (i) The settings of the method were selected on four of
-the analytic functions, which favours it on them; the six other functions and
-the topology optimization problem were not used for this selection. (ii) No
-convergence guarantee holds for the configurations used: the runs can stop on
-their own criterion away from the optimum, and an unsuitable safeguard excludes
-boxes without any warning. (iii) The analytic problems are bound constrained,
-their evaluation takes microseconds, and the cost of the master problems ($2$
-to $8\text{ s}$ up to $20$ dimensions, becoming $<5\%$ of total run time once
-a single simulation exceeds $\sim 0.1\text{ s}$, and $224\text{ s}$ in $100$
-dimensions under a $1000$-node HiGHS limit) is not counted in the evaluation
-budget (Appendices~\ref{app:methods} and~\ref{app:ablations}); while
-trust-region Bayesian optimization (TuRBO-1) was run for the full
-$2500$-evaluation budget up to twenty dimensions, global EGO ($500$ evaluations
-in five dimensions) and gradient-enhanced GEKPLS-EGO ($200$ equivalent
-evaluations in five and ten dimensions) remain restricted to smaller budgets by
-their cubic surrogate refitting cost, so a full comparison with global Bayesian
-optimization requires an expensive objective. (iv) Among partitioning--local
-hybrids, DIRMIN \citep{liuzzi2010} was benchmarked on the bound-constrained
-suite---revealing strong domain-centre sensitivity on Styblinski--Tang and
-Lunacek---whereas constrained DIRECT hybrids \citep{stripinis2019} were not
-tested; only the classic tunneling method was compared among the methods that
-generate a sequence of local minima; and the topology optimization problem was
-solved once by each method, on a single mesh, without recording the
-master-problem time separately from the finite-element analyses.
+\paragraph{Limitations.} (i) The settings of the surrogate master were selected on nine
+of the twelve analytic functions, whereas the other solvers have their default
+settings. Its hyperparameters are shared by all the variables, which suits the functions
+that are symmetric in their variables; variables of very different influence are
+not represented. (ii) The number of intervals has to be chosen by the
+user, without a rule for the surrogate master, and the established methods were
+compared with ten intervals only. (iii) No guarantee of global optimality holds
+for the configurations used. (iv) The cost of the master problem is not counted
+in the budget. A run takes about half a minute in ten and twenty dimensions, but
+the cost of the Gaussian process grows with the cube of the number of boxes: in one
+hundred dimensions, on two functions with one seed, $5000$ evaluations take $18$~minutes
+and $10\,000$ between $74$ and $88$, more than $98\%$ of which are spent in the
+master problem. The outer approximation takes about twice as long. These
+durations are acceptable for expensive simulations only, and the quality of the
+selection was not assessed in this dimension. (v) The analytic problems are bound
+constrained, and the surrogate master assumes that every box contains a feasible
+design. Problems in which this is not the case were not considered. (vi) The topology optimization problem was solved once per
+setting, on a single mesh.
 
-\paragraph{Future work.} A master problem over a growing set of
-boxes, which would keep the cuts when a box is refined and give a lower bound;
-a relative lower-bound tolerance $\epsilon$ scaled by the observed objective
-spread to make the swept convexity scale invariant; an estimation of the
-density from the spacing of the basins; subdivisions aligned with the principal
-directions of the problem rather than with the coordinates, for non-separable
-problems; combining continuous box subdivision with genuine categorical
-variables and combinatorial constraints in the same master problem
-\citep{barjhoux2022,garciapis2025}; and a comparison on classes of generated
-problems \citep{gaviano2003}, on expensive problems, and against constrained
-hybrid partitioning--local solvers \citep{stripinis2019}.
+\paragraph{Future work.} The extension to constrained problems requires a value
+for the boxes without a feasible design, for instance through a model of the
+constraint violation in the master problem. The post-optimal sensitivities, which the
+surrogate does not use, could be added to its data, at the price of a larger
+covariance matrix. In high dimension, the cost of the surrogate could be reduced by less
+frequent updates of the hyperparameters and by incremental predictions. When the minimizer
+of a sub-problem lies on a face of its box, the neighbouring box across this face
+contains a design at least as good, a property which could guide the selection.
+Other perspectives are the choice of the number of intervals during the run,
+subdivisions aligned with the principal directions of non-separable problems,
+the combination with genuine categorical variables
+\citep{barjhoux2022,garciapis2025}, and a comparison on classes of
+generated problems \citep{gaviano2003}.
 
 %% ---------------------------------------------------------------------------
 \backmatter

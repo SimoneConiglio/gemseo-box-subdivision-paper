@@ -1,21 +1,19 @@
-A bi-level heuristic is proposed for multimodal design optimization with local
-gradient-based solvers. The design space is partitioned into a Cartesian grid
-of boxes encoded by one categorical variable per component. A mixed-integer
-master selects boxes from cuts whose slopes come from post-optimal sensitivity
-analysis, and a local optimizer solves each box. Cuts invalid for a non-convex
-value function are lowered by a convexity margin swept over parallel probes.
-Three questions are examined on ten analytic functions in two to one hundred
-dimensions. First, the master selects better boxes than a random choice in five
-dimensions with ten intervals per variable and in ten and twenty dimensions
-with two, but not in ten and twenty dimensions with ten intervals per
-variable. Second, with the same budget, the
-method is compared with multistart, evolution strategies, Lipschitz
-partitioning, tunneling and Bayesian optimization: it reaches the global
-minimum more often than these baselines on problems whose basins the
-subdivision fits, the only exception being a partitioning method that relies on
-the proximity of the minimum to the centre of the domain, and less often on
-the Ackley function and on problems that a single local optimization already
-solves. Third, on a rescaled objective, the swept margin reaches the global
-minimum more often than a margin calibrated on the unscaled objective. On a 108-variable feature-based topology optimization
-problem, single runs of the method, multistart and tunneling agree within
-1.1\% in compliance.
+The design reached by a local gradient-based solver depends on the starting point
+when the problem is multimodal. A bi-level formulation is
+considered, in which the design space is divided into boxes: the value of a box is
+given by a local optimization within it, and an integer
+master problem selects the boxes. Master solvers are
+compared for the same boxes and the same budget on twelve analytic functions in ten
+and twenty dimensions: outer approximation, whose cuts use post-optimal
+sensitivities, solvers of the literature, random choices, and a Gaussian process over the interval
+indices, minimized by cuts and mixed-integer linear programming. With ten intervals per
+variable, the latter reaches the global minimum in 189 and 152 runs of 240, against 150
+and 107 for the best solver of the literature and 60 and 19 for a random choice
+within a trust region, whereas the outer approximation is better than this random choice on no
+function. These numbers vary strongly with the number of intervals. On the ten functions
+used to compare the method with established global optimization methods, it succeeds in 154 and 131 runs of
+200, against at most 80 and 81; the advantage is smaller when the bounds are
+shifted, and some of these methods are then better on one function per dimension. On a topology
+optimization problem with 108 variables, the lowest compliance is obtained with
+the proposed master solver, but single runs, including random selections of the
+boxes, differ by about 1\% only.
