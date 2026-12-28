@@ -1,20 +1,19 @@
-The design reached by a local gradient-based solver depends on the starting point
-when the problem is multimodal. A bi-level formulation is
-considered, in which the design space is divided into boxes: the value of a box is
+For multimodal problems, the design reached by a gradient-based solver depends on the
+starting point. A bi-level formulation is considered, in which the design space is divided into boxes: the value of a box is
 given by a local optimization within it, and an integer
 master problem selects the boxes. Master solvers are
 compared for the same boxes and the same budget on twelve analytic functions in ten
 and twenty dimensions: outer approximation, whose cuts use post-optimal
 sensitivities, solvers of the literature, random choices, and a Gaussian process over interval
-indices,
-whose confidence bound is minimized by cuts and mixed-integer linear programming. With ten intervals per
+indices. With ten intervals per
 variable, the latter reaches the global minimum in 189 and 152 runs of 240, against 150
 and 107 for the best solver of the literature and 60 and 19 for a random choice
 within a trust region, whereas the outer approximation is better than this random choice on no
-function. These numbers vary strongly with the number of intervals. On the ten functions
-used to compare the method with established global optimization methods, it succeeds in 154 and 131 runs of
-200, against at most 80 and 81; the advantage is smaller when the bounds are
-shifted, and some of these methods are then better on one function per dimension. On a topology
-optimization problem with 108 variables, the lowest compliance is obtained with
-the proposed master solver, but single runs, including random selections of the
-boxes, differ by about 1\%.
+function. Against established global optimization methods on ten functions, it succeeds, in ten dimensions, in 154 runs of 200 with ten intervals and in 111 and
+110 with seven and thirteen, against at most 80. In twenty dimensions,
+it succeeds in 131 runs with ten, against at most 81, but in 87 and 74
+only with seven and thirteen: the advantage depends on this number, for
+which no selection rule is available. On a topology
+optimization problem with 108 variables, single runs with the proposed master
+solver and with boxes selected at random differ by about 1\%, and no advantage of the
+former can be claimed.

@@ -698,14 +698,14 @@ repeated with $7$ and $13$ intervals per variable, whose widths are not multiple
 of this spacing, without adapting any other setting.
 
 \paragraph{Comparison with global optimization methods (Q3).} The method with the
-surrogate master is compared, with ten intervals per variable, with established
+surrogate master is compared, with ten intervals per variable and then, on the same
+seeds and without any other change, with $7$ and $13$, with established
 global optimization methods on the ten functions, and on four of them with
 shifted bounds, from the same twenty starting points. In this comparison, the runs of
 the method may stop before the budget is spent, on the stall and on repeated values
 (Appendix~\ref{sec:stopping}), whereas these criteria are ignored in the two previous
 ones. The numbers of runs reaching the optimum may therefore differ from those of
-the comparison of the master solvers, whose seeds are also different. The
-The methods are a multistart of SLSQP, CMA-ES
+the comparison of the master solvers, whose seeds are also different. The methods are a multistart of SLSQP, CMA-ES
 \citep{hansen2001,hansen2016} and its variant with restarts IPOP-CMA-ES
 \citep{auger2005}, DIRECT \citep{jones1993}, with and without local bias, DIRMIN
 \citep{liuzzi2010}, multilevel single linkage (MLSL) \citep{rinnooykan1987},
@@ -775,8 +775,7 @@ of their variables, which favours a surrogate whose hyperparameters are shared b
 all the variables. The performance of combinatorial Bayesian
 optimization methods was shown to depend on the structure of the optimum in
 synthetic problems \citep{papenmeier2023}; this is the reason for the functions
-with shifted bounds. The established methods are compared with ten intervals per
-variable only. The number of intervals is a choice of the user, and
+with shifted bounds. The number of intervals is a choice of the user, and
 no rule is given to select it with the surrogate master. The cost of the master problem is not included in
 the budget; the wall-clock time of every run is recorded.
 
@@ -963,7 +962,7 @@ the surrogate master is significantly better than BOwLS on eight functions and
 worse on none in ten dimensions, and better on seven or nine and worse
 on one in twenty, depending on the variant of BOwLS
 (Table~\ref{tab:intervals}). The function on which it is worse is the rotated
-Styblinski--Tang function. On the three functions not used to tune the
+Styblinski--Tang function. On the three functions whose original bounds were not used to tune the
 surrogate, it is better on the Ackley and Rastrigin functions, and no difference
 is found on the Griewank function, whose optimum is reached by both methods.
 RBFOpt, which selects among the same boxes with its default settings, is also better
@@ -1000,7 +999,8 @@ selection rule is available.
   \caption{Global optimization methods, $n = 10$, $2500$ evaluations ($200$ for
     GEKPLS-EGO): number of runs out of twenty reaching the optimum of each function, total out
     of $200$, and number of functions on which box subdivision with the surrogate
-    master is significantly better/worse than the method. OA: outer approximation with
+    master and ten intervals is significantly better/worse than the method (see
+    Table~\ref{tab:global-intervals} for $7$ and $13$ intervals). OA: outer approximation with
     two intervals per variable (Appendix~\ref{app:oa}); DIRMIN, no centre:
     first local search from the starting point.}
   \label{tab:global-10}
@@ -1028,18 +1028,16 @@ selection rule is available.
   \end{tabular}
 \end{table}
 
-\paragraph{Original bounds.} Box subdivision with the surrogate master reaches the
+\paragraph{Original bounds.} With ten intervals per variable, box subdivision with the surrogate master reaches the
 optimum in $154$ runs of $200$ in ten dimensions and $131$ in twenty, against $80$
 and $81$ for the best variants of DIRMIN, the best of the established methods
 (Tables~\ref{tab:global-10} and~\ref{tab:global-20}). No established method is
 significantly better on any function. In both dimensions, it is the only method which
 solves the Rastrigin and Schwefel functions; on the Levy function, several established
-methods reach the optimum from every starting point as well. No method reaches the optimum of
-the Michalewicz and rotated Rastrigin functions, and that of the rotated Styblinski--Tang function is reached in $15$
+methods reach the optimum from every starting point as well. With this number of intervals, no method reaches the optimum of the Michalewicz and rotated Rastrigin functions, and that of the rotated Styblinski--Tang function is reached in $15$
 runs in ten dimensions, against $19$ for the outer approximation with two
 intervals, and in four only in twenty. On the three functions whose original bounds were not used to tune the surrogate, the optimum is reached in $60$ and $53$ runs of $60$, against
-at most $27$ and $20$ for the established methods. The runs of box subdivision end
-before $2300$ evaluations in $108$ cases of $200$ in ten dimensions and $32$ in twenty.
+at most $27$ and $20$ for the established methods. The runs of box subdivision with ten intervals end before $2300$ evaluations in $108$ cases of $200$ in ten dimensions and $32$ in twenty.
 
 \paragraph{Domain centre.} DIRMIN starts its first local search at the centre of
 the domain. With the original bounds, this search alone reaches the global minimum of the
@@ -1058,7 +1056,7 @@ Styblinski--Tang and Lunacek functions are unchanged.
   \centering
   \caption{Global optimization methods on the four functions with shifted bounds:
     number of runs out of twenty reaching the optimum, total out of $80$, and
-    number of functions on which box subdivision with the surrogate master is
+    number of functions on which box subdivision with the surrogate master and ten intervals is
     significantly better/worse than the method.}
   \label{tab:global-shifted}
   \small\setlength{\tabcolsep}{4pt}
@@ -1077,23 +1075,59 @@ Styblinski--Tang and Lunacek functions are unchanged.
 
 \paragraph{Shifted bounds.} Three of these four functions, all but the
 Styblinski--Tang one, were used to select the settings of the surrogate master, with other seeds. The advantage is smaller with shifted bounds: the optimum is
-reached in $61$ runs of $80$ in ten dimensions and $41$ in twenty, against $40$ and
-$20$ for the best established methods. With two intervals per variable, the outer
+reached in $61$ runs of $80$ in ten dimensions and $41$ in twenty with ten intervals, against $40$ and $20$ for the best established methods. With two intervals per variable, the outer
 approximation reaches it in $20$ and $32$ runs, i.e.\ more often than any established
 method in twenty dimensions; it is then ahead of the surrogate master on the
 Griewank and Styblinski--Tang functions, but not significantly. Box subdivision is significantly worse
 on the Griewank function in ten dimensions than DIRMIN, CMA-ES, MLSL and the
-multistart with $50$ starts, and on the Ackley function in twenty than CMA-ES and TuRBO-1, whose median
-final distances to the optimum are $0.007$ and $4.8$, against $12.1$.
+multistart with $50$ starts, and on the Ackley function in twenty than CMA-ES, DIRECT and TuRBO-1, whose median
+final distances to the optimum are $0.007$, $1.4$ and $4.8$, against $12.1$.
 
-\paragraph{Answer.} With ten intervals per variable, the global minimum is reached
-more often than by the established methods on the functions with many regularly distributed minima, i.e.\ the
-Rastrigin function with its original and shifted bounds and the Schwefel function. The established methods are preferable
-when a global trend can be followed, as CMA-ES does on the Ackley function with
-shifted bounds in twenty dimensions, or when many local searches from different points
-suffice, as for the Griewank function with shifted bounds. These
-comparisons were made with ten intervals per variable only, and the results of Section~\ref{sec:q2}
-show that this number is favourable to box subdivision.
+\begin{table}[t]
+  \centering
+  \caption{Influence of the number of intervals per variable on the comparison with the
+    global optimization methods: number of functions on which box subdivision with
+    the surrogate master is significantly better/worse than each method, out of ten with the
+    original bounds and four with the shifted ones.}
+  \label{tab:global-intervals}
+  \scriptsize\setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lrrrrrrrrrrrr}
+    \toprule
+    & \multicolumn{6}{c}{original bounds} & \multicolumn{6}{c}{shifted bounds} \\
+    \cmidrule(lr){2-7}\cmidrule(lr){8-13}
+    & \multicolumn{3}{c}{$n = 10$} & \multicolumn{3}{c}{$n = 20$} & \multicolumn{3}{c}{$n = 10$} & \multicolumn{3}{c}{$n = 20$} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+    intervals per variable & 7 & 10 & 13 & 7 & 10 & 13 & 7 & 10 & 13 & 7 & 10 & 13 \\
+    \midrule
+    \tabinput{tables/global-intervals}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Number of intervals.} The results with ten intervals are not representative
+of the other numbers (Tables~\ref{tab:global-10} to~\ref{tab:global-intervals}). With the original bounds,
+the optimum is reached in $111$ and $110$ runs of $200$ with $7$ and $13$ intervals in
+ten dimensions, against $154$ with ten and $80$ for DIRMIN. In twenty dimensions, it is reached in $87$
+and $74$ runs, against $131$ with ten and $81$ for DIRMIN, i.e.\ about as often as by this
+method. Several established methods are then significantly better on one or two functions, the
+Griewank and Ackley functions for most of them, and DIRMIN also on the Rastrigin function
+with $7$ intervals in ten dimensions and on the Lunacek function with $13$ in twenty. With these bounds, no method is however better
+than box subdivision on more functions than it is worse. With the shifted bounds, ten intervals are not the best
+choice in every case: in twenty dimensions, the optimum is reached in $64$ runs of $80$ with $7$
+intervals, $41$ with ten and $16$ with $13$, against $20$ for the best established
+methods, and no established method is significantly better on any function with $7$
+intervals. The results on the Rastrigin function with its original bounds are the most sensitive:
+its optimum is reached by all the runs with ten intervals and by none with $7$.
+
+\paragraph{Answer.} In ten dimensions, the global minimum is reached more often than
+by the established methods for the three numbers of intervals with the original
+bounds, and for $7$ and ten intervals with the shifted ones. In twenty dimensions,
+with the original bounds, a clear advantage is obtained with ten intervals only. For the three numbers of
+intervals, the Schwefel function and the Rastrigin function with shifted bounds, which have many regularly
+distributed minima, are solved in some or all of the runs by box subdivision and in none by the established
+methods. The established methods are preferable when a global trend can be followed, as
+CMA-ES does on the Ackley function, or when many local searches from different points
+suffice, as for the Griewank function.
 
 \subsection{Application to topology optimization}\label{sec:cantilever}
 
@@ -1253,12 +1287,14 @@ twelve and worse on two at most. The number of runs reaching the optimum
 depends strongly on the number of intervals, and ten intervals are favourable to the
 functions considered.
 
-(Q3) Compared with established global optimization methods, the method with ten
-intervals reaches the global minimum more often on functions with many regularly
-distributed minima, such as the Rastrigin and Schwefel functions. The established methods are preferable
-when a global trend can be followed or when many local searches suffice. The
-rotated Rastrigin and the Michalewicz functions are solved by no method in ten and
-twenty dimensions.
+(Q3) Compared with established global optimization methods on ten functions, the global minimum is
+reached more often in ten dimensions for the three numbers of intervals, in $110$
+to $154$ runs of $200$ against $80$. In twenty dimensions, this holds clearly with ten
+intervals only, with $131$ runs against $81$, whereas $87$ and $74$ runs are
+successful with $7$ and $13$. The Schwefel function is solved for the three numbers
+of intervals, and by none of the established methods. These methods are preferable
+when a global trend can be followed or when many local searches suffice. The Michalewicz
+function is solved by no method, and the rotated Rastrigin function in two runs only.
 
 On the topology optimization problem, the surrogate master obtained the lowest
 compliance, $3.1\%$ below that of MMA from the initial design. Since the
@@ -1271,8 +1307,8 @@ of the twelve analytic functions, whereas the other solvers have their default
 settings. Its hyperparameters are shared by all the variables, which suits the functions
 that are symmetric in their variables; variables of very different influence are
 not represented. (ii) The number of intervals has to be chosen by the
-user, without a rule for the surrogate master, and the established methods were
-compared with ten intervals only. (iii) No guarantee of global optimality holds
+user, without a rule for the surrogate master, whereas the comparison with the established methods depends on it. The same
+starting points were used to develop the method and to compare it with these methods. (iii) No guarantee of global optimality holds
 for the configurations used. (iv) The cost of the master problem is not counted
 in the budget. A run takes about half a minute in ten and twenty dimensions, but
 the cost of the Gaussian process grows with the cube of the number of boxes: in one
