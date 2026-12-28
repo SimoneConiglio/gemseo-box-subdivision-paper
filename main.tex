@@ -907,7 +907,8 @@ $3$ for the four probes of an iteration, and the value $3$ for any further
 probe, from the exploitation of the model to the exploration of the
 subdivision. The probes are processed one after the other, a box selected by a
 previous probe being given its predicted value until it is solved, as in the
-``kriging believer'' strategy \citep{ginsbourger2010}. No trust region is used.
+``kriging believer'' strategy \citep{ginsbourger2010}. No trust region is used. The selection is
+illustrated in Fig.~\ref{fig:surrogate}.
 
 \paragraph{Minimization by cuts.} Problem~\eqref{eq:lcb} is itself an integer
 problem over the $\prod_j m_j$ boxes, but its evaluation is inexpensive. It is
@@ -1232,6 +1233,29 @@ twenty, and worse on none. It also has the best mean rank and reaches the optimu
 most often, in $189$ and $152$ runs of $240$. It reaches the optimum of the
 Michalewicz and rotated Rastrigin functions in no run, like every other solver, and that of the rotated
 Styblinski--Tang function in four runs of twenty only in twenty dimensions.
+
+Fig.~\ref{fig:surrogate} illustrates a run in two dimensions. The $20$ first boxes
+are enough for the model to reproduce the general trend of the values, and the box
+selected by the first probe contains the global minimum. The other probes select
+neighbouring boxes, and the boxes solved afterwards surround this minimum. This case is only
+an illustration: the first boxes represent a fifth of the subdivision, which is not
+the case in higher dimensions.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/exploration_surrogate.pdf}
+  \caption{Selection of the boxes by the surrogate master for the Rastrigin function,
+    $n = 2$, four probes and $10 \times 10$ boxes, one starting point. Top left:
+    boxes of the two initial covers, coloured by their value $v$, the lowest being the
+    darkest, the incumbent being outlined in black. Next four panels: lower
+    confidence bound $q_\kappa$ minimized by each probe at the second iteration, with
+    its weight $\kappa$; the boxes already solved are marked by dots, and the box
+    selected is outlined in red. The boxes selected by the previous probes of
+    the iteration, left blank, are excluded. Bottom right: boxes solved during the
+    run, coloured by their value and numbered by iteration, the global minimum
+    being marked by a star.}
+  \label{fig:surrogate}
+\end{figure}
 
 \paragraph{Solvers of the literature.} RBFOpt is the closest to the surrogate
 master: the surrogate is significantly better on three functions and worse on none in ten
