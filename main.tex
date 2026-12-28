@@ -48,14 +48,14 @@
 \begin{document}
 
 \ifsnjnl
-  \title[Box-subdivision outer approximation]{Box-subdivision outer approximation:\\a bi-level mixed-integer method for multimodal design optimization}
+  \title[Box subdivision for multimodal design optimization]{Box subdivision for multimodal design optimization:\\a bi-level formulation and a comparison of master solvers}
   \author*[1]{\fnm{Simone} \sur{Coniglio}}\email{simone.coniglio@airbus.com}
   \affil*[1]{\orgname{Airbus Operations}, \orgaddress{\city{Toulouse}, \country{France}}}
   \abstract{\input{abstract}}
-  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, design-space subdivision, topology optimization}
+  \keywords{global optimization, multimodal optimization, bi-level optimization, mixed-integer nonlinear programming, surrogate-based optimization, topology optimization}
   \maketitle
 \else
-  \title{Box-subdivision outer approximation:\\a bi-level mixed-integer method for multimodal design optimization}
+  \title{Box subdivision for multimodal design optimization:\\a bi-level formulation and a comparison of master solvers}
   \author[1]{Simone Coniglio}
   \affil[1]{Airbus Operations, Toulouse, France; simone.coniglio@airbus.com}
   \date{}
@@ -63,7 +63,7 @@
   \begin{abstract}
   \input{abstract}
   \end{abstract}
-  \keywords{global optimization, outer approximation, mixed-integer nonlinear programming, bi-level optimization, design-space subdivision, topology optimization}
+  \keywords{global optimization, multimodal optimization, bi-level optimization, mixed-integer nonlinear programming, surrogate-based optimization, topology optimization}
 \fi
 
 %% ---------------------------------------------------------------------------
@@ -177,6 +177,20 @@ space \citep{wang2020} have been introduced to extend Bayesian optimization to
 larger dimensions and budgets, the partition being used, as in the present
 work, to restrict the search to promising regions.
 
+The closest method to the present work is Bayesian optimization with local
+search (BOwLS) \citep{gao2020}, in which the objective function is replaced by
+the value that a local search reaches from a given starting point. This new
+function has the same global minimum as the objective, and it is learned by a
+Gaussian process as a function of the starting point, which is then chosen by
+Bayesian optimization. The authors mention the difficulty of the approach in
+very high dimension, inherited from Bayesian optimization. The same principle
+is used here, i.e.\ a model is built on the results of local optimizations and
+not on the values of the objective, with two differences. First, the choice is
+discrete: a box is selected in a finite set, so that the solvers of integer
+programming apply. Second, the local search is bounded by the box, so that two
+different boxes explore two different regions, whereas two starting points of an
+unbounded search may lead to the same minimum.
+
 The method proposed in this work relies on the decomposition techniques
 developed for mixed-integer nonlinear programming (MINLP)
 \citep{belotti2013,kronqvist2019}. In outer approximation
@@ -213,74 +227,78 @@ extended to the optimization of composite laminates
 \citep{garciapis2025thesis,garciapis2025}, in which the stacking sequences are
 selected from catalogues of conventional and double--double layups, and
 manufacturing compatibility between adjacent elements and variability control
-are enforced. Mixed-variable problems have also been addressed by mesh adaptive
-direct search \citep{abramson2009} and by Bayesian optimization with dedicated
-kernels for categorical and hierarchical variables
-\citep{pelamatti2019,saves2024} or over combinatorial structures
-\citep{baptista2018}. In these works, however, the categorical variables
+are enforced.
+
+When the integer problem is not linearized, it can be treated as a costly black
+box. Derivative-free solvers for mixed-integer problems are reviewed and compared
+by \citet{ploskas2021}. Among them, mesh adaptive direct search has been extended
+to mixed variables \citep{abramson2009}, radial basis functions are used as a
+surrogate of the objective in SO-I \citep{muller2014}, MISO \citep{muller2016} and
+RBFOpt \citep{costa2018}, and a margin is added to CMA-ES to handle integer
+variables \citep{hamano2022}. In Bayesian optimization, dedicated kernels have
+been proposed for categorical and hierarchical variables
+\citep{pelamatti2019,saves2023,saves2024}, with a reduction of the number of
+hyperparameters by partial least squares \citep{saves2024kpls}, and for
+combinatorial structures \citep{baptista2018,oh2019}; surrogate-based methods for
+hierarchical design spaces are reviewed by \citet{saves2026}, and the components
+of these methods are compared by \citet{dreczkowski2023}. Mixed-integer programming has also been used to
+minimize the acquisition function itself, over a piecewise-linear neural network
+\citep{papalexopoulos2022} or a piecewise-linear approximation of the kernel of a
+Gaussian process \citep{xie2025}. A bi-level decomposition of mixed-categorical
+black-box problems, in which both levels are solved by evolution strategies, was
+proposed by \citet{ong2026}. In these works, however, the discrete variables
 describe genuine design choices of the problem.
 
-In the present work, this bi-level framework is applied to continuous
+In the present work, the bi-level framework is applied to continuous
 multimodal problems, for which no categorical variable exists in the original
 formulation. The design space is divided into a Cartesian grid of boxes, so that
-the selection of a region becomes a categorical variable. A box is selected by a mixed-integer
-master problem, and the original problem is solved within this box by a local
-gradient-based optimizer. The optimal value and its post-optimal sensitivity
-with respect to the box selection are then returned to the master problem as an
-outer-approximation cut \citep{duran1986,fletcher1994}, following the principle
-of generalized Benders decomposition \citep{benders1962,geoffrion1972}. The
-exploration of the design space is thus performed by the master problem, which
-ranks the boxes on the basis of the cuts of the boxes already solved, while the
-exploitation is performed by the local optimizer, which retains the use of
-gradients and constraints. Because the exploration uses the same one-hot
-mixed-integer master formulation as \citet{barjhoux2022} and
-\citet{garciapis2025}, it also offers a unified framework in which continuous
-multimodal exploration can be combined natively with genuine categorical
-variables and combinatorial constraints.
+the selection of a region becomes a categorical variable. The value of a box is
+the result of the original problem solved within this box by a local
+gradient-based optimizer, and a master problem selects the boxes. A multimodal
+continuous problem is thus turned into an integer problem, each evaluation of
+which is a bounded local optimization. The exploration of the design space is
+performed by the master problem, while the exploitation is performed by the local
+optimizer, which retains the use of gradients. With one one-hot categorical
+variable per design component, the number of binary variables is the sum of the
+numbers of intervals of the components, whereas the number of boxes is their
+product: five variables divided into ten intervals each correspond to $10^5$ boxes
+but only $50$ binary variables, and the boxes are never enumerated.
 
-The approach is tractable for two reasons. With one one-hot categorical variable
-per design component, the number of binary variables of the master problem is
-the sum of the numbers of intervals of the components, whereas the number of
-boxes is their product. Five variables divided into ten intervals each thus
-correspond to $10^5$ boxes but only $50$ binary variables, and the boxes are
-never enumerated. Moreover, the slope of each cut is obtained by post-optimal analysis of the
-sub-problem, formulated with design variables normalized within the box, without
-additional function evaluations.
-
-The value function of a multimodal problem is, however, not convex with respect
-to the box selection. The outer-approximation cuts are therefore not valid
-supporting hyperplanes, and a direct implementation converges to a wrong box
-while reporting a successful termination. A large part of the paper is
-consequently devoted to the conditions under which the method can be applied
-reliably, and to the cases in which it fails.
+This formulation does not prescribe how the boxes are selected. Outer
+approximation is a natural candidate, since the slopes of its cuts are given by
+the post-optimal analysis of the sub-problem without additional evaluations, and
+since it was the master solver of \citet{barjhoux2022} and \citet{garciapis2025}.
+The value of a box is, however, not a convex function of the selection when the
+problem is multimodal: the cuts are then not valid supporting hyperplanes, and
+they must be corrected. The alternatives are a surrogate model of the
+values of the boxes and the solvers of the literature for costly integer
+problems. Since a box must be selected among a very large number of boxes
+after a few dozen sub-problems only, the benefit of a master problem over a random
+selection cannot be taken for granted, and it has to be measured.
 
 The paper addresses three questions:
 \begin{enumerate}
-  \item[(Q1)] does the master problem select the boxes better than a random
-    choice or an enumeration?
-  \item[(Q2)] on which problems does the method reach the global minimum more
-    often than established methods with the same budget?
-  \item[(Q3)] can the safeguard against non-convexity be set without a
-    parameter expressed in the units of the objective?
+  \item[(Q1)] for the same formulation and the same budget, which master solver
+    selects the best boxes, and does it select them better than a random choice?
+  \item[(Q2)] what is gained by the restriction of the local searches to boxes,
+    compared with Bayesian optimization over the starting points of unbounded
+    local searches, and how does this gain depend on the number of intervals?
+  \item[(Q3)] on which problems is the global minimum reached more often than by
+    established global optimization methods with the same budget?
 \end{enumerate}
-The contributions are the formulation of a multimodal continuous problem as a
-bi-level mixed-integer problem over a Cartesian subdivision, whose master
-problem grows with the sum of the subdivisions, and of the sub-problem in
-normalized variables, whose cut slopes are given by post-optimal analysis
-(Section~\ref{sec:method}); a Hamming-distance directional cut repair, which
-enforces cut validity at all solved boxes without raising cuts at unsolved
-boxes, together with a swept convexity, which sets the safeguard relative to
-the spread of the observed values (Section~\ref{sec:convexification}); and
-answers to the three questions on analytic problems in two to one hundred
-dimensions, chosen to separate the problems that the subdivision fits from those
-it does not, with an application to a feature-based topology optimization
-problem with $108$ design variables (Section~\ref{sec:results}). The method is implemented as an
-open-source plugin of the GEMSEO library \citep{gallard2018,boxsubdivision},
-based on the bi-level outer approximation of \citet{barjhoux2022}
-\citep{gemseobilevel}.
+The contributions are the formulation of a multimodal continuous problem as an
+integer problem over a Cartesian subdivision, with a sub-problem in normalized
+variables whose post-optimal sensitivity is available
+(Section~\ref{sec:method}); a master solver based on a Gaussian process over the
+interval indices, minimized by cuts and mixed-integer linear programming; and a
+comparison of master solvers under a common protocol, with criteria fixed before
+the runs (Section~\ref{sec:protocol}), on analytic problems and on a feature-based
+topology optimization problem with $108$ design variables
+(Section~\ref{sec:results}). The method is implemented as an open-source plugin
+of the GEMSEO library \citep{gallard2018,boxsubdivision}.
 
 %% ---------------------------------------------------------------------------
-\section{Method}\label{sec:method}
+\section{Formulation}\label{sec:method}
 
 \subsection{Problem and subdivision}
 
@@ -326,7 +344,7 @@ bounds of the selected box are affine functions of $\alpha$:
 The master problem thus involves $\sum_j m_j$ binary variables, whereas the
 number of boxes is $\prod_j m_j$ (Fig.~\ref{fig:subdivision}, right).
 
-\subsection{Bi-level problem and outer approximation}
+\subsection{Bi-level problem}\label{sec:bilevel}
 
 Problem~\eqref{eq:problem} is reformulated as
 \begin{equation}\label{eq:bilevel}
@@ -336,13 +354,21 @@ Problem~\eqref{eq:problem} is reformulated as
 \end{equation}
 The lower-level problem is solved by a local gradient-based optimizer started at
 the centre of the box, and the upper-level problem by a mixed-integer master
-problem (Fig.~\ref{fig:bilevel}). In practice, $v(\alpha^{(i)})$ is the value
+problem (Fig.~\ref{fig:bilevel}). Since the boxes cover the design space, the
+smallest value of $v$ over the boxes is the global minimum of
+problem~\eqref{eq:problem}, provided that the lower-level problem is solved to
+global optimality. When the subdivision separates the basins of attraction, a
+box contains few local minima, and this assumption becomes less restrictive.
+The master problem only requires the values $v(\alpha)$, so that any solver for
+integer problems with costly evaluations can be used; outer approximation also
+uses their sensitivity. In practice, $v(\alpha^{(i)})$ is the value
 returned by the local optimizer, which may also be stopped by its iteration
 limit: it is an upper bound of the optimum within the box, not this optimum.
 The function $v$ actually used is therefore neither the value function of
 problem~\eqref{eq:bilevel} nor necessarily continuous with respect to a
 relaxation of $\alpha$, and the master problem provides no lower bound of
-problem~\eqref{eq:problem}: the method is a heuristic. This work is restricted
+problem~\eqref{eq:problem}: the method is a heuristic, whatever the master
+solver. This work is restricted
 to problems whose sub-problem has a feasible design in every box. For
 sub-problems without feasible design, the master problem of
 \code{gemseo-bilevel-outer-approximation} provides several mechanisms, among
@@ -353,69 +379,16 @@ empty; they are described in its documentation \citep{gemseobilevel} and by
 solved again: when the master problem proposes it, it is excluded by a no-good
 constraint and the master problem is solved again.
 
-After the solution of $N$ sub-problems, the master problem contains the cuts
-\begin{equation}\label{eq:cuts}
-  \eta \ \ge\ v(\alpha^{(i)}) + s^{(i)\top}\bigl(\alpha - \alpha^{(i)}\bigr),
-  \qquad
-  s^{(i)} = \left.\frac{\mathrm{d}v}{\mathrm{d}\alpha}\right|_{\alpha^{(i)}},
-  \qquad i = 1, \dots, N,
-\end{equation}
-and $\eta$ is minimized over the one-hot polytope, subject to a trust region
-around the incumbent box (Section~\ref{sec:trust}). The lower envelope of the
-cuts,
-$\hat v(\alpha) = \max_i [v(\alpha^{(i)}) + s^{(i)\top}(\alpha-\alpha^{(i)})]$, is
-defined for every box, whether it has been solved or not, and is used by the
-master problem to rank the boxes not yet solved. The efficiency of the
-exploration therefore depends on the accuracy of the slopes $s^{(i)}$. The
-procedure is summarized in Algorithm~\ref{alg:bsoa}.
-
 \begin{figure}[t]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/bilevel.tex}}
-  \caption{Exchanges between the master problem, a mixed-integer linear program
-    (MILP) which selects the box $\alpha^{(i)}$ using repaired cuts~\eqref{eq:cuts},
-    and the sub-problem, a nonlinear program (NLP) which returns the local
+  \caption{Exchanges between the master problem, which selects the box
+    $\alpha^{(i)}$, here by a mixed-integer linear program (MILP) over the
+    cuts~\eqref{eq:cuts} of outer approximation, and the sub-problem, a nonlinear program (NLP) which returns the local
     optimum $v(\alpha^{(i)})$ in this box and its sensitivity $s^{(i)}$, from
     which a new cut is built.}
   \label{fig:bilevel}
 \end{figure}
-
-\begin{algorithm}[t]
-  \caption{Box-subdivision outer approximation}\label{alg:bsoa}
-  \begin{algorithmic}[1]
-    \Require subdivision $\{[l_{j,k},u_{j,k}]\}$, starting box $\alpha^{(1)}$,
-      number of probes $p$, initial trust-region radius $\Delta$
-    \State draw $p$ initial boxes by a Latin hypercube design, $\alpha^{(1)}$
-      replacing one of them (Section~\ref{sec:implementation})
-    \State solve their sub-problems, in parallel; store the values and slopes
-      $(v, s)$; incumbent $\bar\alpha \gets$ the feasible box of smallest value
-    \While{budget not exhausted and stopping criteria not met
-      (Section~\ref{sec:stopping})}
-      \State $\mathcal{B} \gets \emptyset$ \Comment{boxes selected in this iteration}
-      \For{each probe $q = 1, \dots, p$, \textbf{one after the other}}
-        \State $\Delta_q \gets$ the $q$-th radius, geometric from
-          $\max(\Delta/2, 1)$ to $\Delta$; $\delta \gets$ the $q$-th value of
-          the ladder
-        \Repeat
-          \State solve the master problem with cuts~\eqref{eq:cuts} whose
-            slopes are repaired with the margin $\delta$
-            (Section~\ref{sec:convexification}), a trust region of radius $\Delta_q$ around
-            $\bar\alpha$, and the boxes of $\mathcal{B}$ excluded
-          \If{the box proposed has already been solved}
-            \State $\delta \gets$ the next value of the ladder, or, once the
-              ladder is exhausted, exclude the box by a no-good constraint
-          \EndIf
-        \Until{the box proposed has not been solved}
-        \State $\mathcal{B} \gets \mathcal{B} \cup \{\text{box proposed}\}$
-      \EndFor
-      \State solve the sub-problems of the boxes of $\mathcal{B}$, in parallel;
-        store their $(v, s)$
-      \State update the incumbent $\bar\alpha$, the feasible box of smallest
-        value; update $\Delta$ (Section~\ref{sec:trust})
-    \EndWhile
-    \State \Return the best local solution found
-  \end{algorithmic}
-\end{algorithm}
 
 \subsection{Formulation of the sub-problem}\label{sec:formulations}
 
@@ -466,6 +439,64 @@ Section~\ref{sec:ablation}.
 In this formulation, the box selection enters the objective function through a
 bilinear mapping, and feasibility with respect to the box is satisfied by
 construction.
+
+%% ---------------------------------------------------------------------------
+\section{Master solvers}\label{sec:masters}
+
+\subsection{Outer approximation}\label{sec:oa}
+
+After the solution of $N$ sub-problems, the master problem contains the cuts
+\begin{equation}\label{eq:cuts}
+  \eta \ \ge\ v(\alpha^{(i)}) + s^{(i)\top}\bigl(\alpha - \alpha^{(i)}\bigr),
+  \qquad
+  s^{(i)} = \left.\frac{\mathrm{d}v}{\mathrm{d}\alpha}\right|_{\alpha^{(i)}},
+  \qquad i = 1, \dots, N,
+\end{equation}
+and $\eta$ is minimized over the one-hot polytope, subject to a trust region
+around the incumbent box (Section~\ref{sec:trust}). The lower envelope of the
+cuts,
+$\hat v(\alpha) = \max_i [v(\alpha^{(i)}) + s^{(i)\top}(\alpha-\alpha^{(i)})]$, is
+defined for every box, whether it has been solved or not, and is used by the
+master problem to rank the boxes not yet solved. The efficiency of the
+exploration therefore depends on the accuracy of the slopes $s^{(i)}$. The
+procedure is summarized in Algorithm~\ref{alg:bsoa}.
+
+\begin{algorithm}[t]
+  \caption{Box-subdivision outer approximation}\label{alg:bsoa}
+  \begin{algorithmic}[1]
+    \Require subdivision $\{[l_{j,k},u_{j,k}]\}$, starting box $\alpha^{(1)}$,
+      number of probes $p$, initial trust-region radius $\Delta$
+    \State draw $p$ initial boxes by a Latin hypercube design, $\alpha^{(1)}$
+      replacing one of them (Section~\ref{sec:implementation})
+    \State solve their sub-problems, in parallel; store the values and slopes
+      $(v, s)$; incumbent $\bar\alpha \gets$ the feasible box of smallest value
+    \While{budget not exhausted and stopping criteria not met
+      (Section~\ref{sec:stopping})}
+      \State $\mathcal{B} \gets \emptyset$ \Comment{boxes selected in this iteration}
+      \For{each probe $q = 1, \dots, p$, \textbf{one after the other}}
+        \State $\Delta_q \gets$ the $q$-th radius, geometric from
+          $\max(\Delta/2, 1)$ to $\Delta$; $\delta \gets$ the $q$-th value of
+          the ladder
+        \Repeat
+          \State solve the master problem with cuts~\eqref{eq:cuts} whose
+            slopes are repaired with the margin $\delta$
+            (Section~\ref{sec:convexification}), a trust region of radius $\Delta_q$ around
+            $\bar\alpha$, and the boxes of $\mathcal{B}$ excluded
+          \If{the box proposed has already been solved}
+            \State $\delta \gets$ the next value of the ladder, or, once the
+              ladder is exhausted, exclude the box by a no-good constraint
+          \EndIf
+        \Until{the box proposed has not been solved}
+        \State $\mathcal{B} \gets \mathcal{B} \cup \{\text{box proposed}\}$
+      \EndFor
+      \State solve the sub-problems of the boxes of $\mathcal{B}$, in parallel;
+        store their $(v, s)$
+      \State update the incumbent $\bar\alpha$, the feasible box of smallest
+        value; update $\Delta$ (Section~\ref{sec:trust})
+    \EndWhile
+    \State \Return the best local solution found
+  \end{algorithmic}
+\end{algorithm}
 
 \subsection{Safeguards against non-convexity}\label{sec:convexification}
 
@@ -903,14 +934,12 @@ set to zero by default.
 a known global minimum and an analytic gradient
 (Appendix~\ref{app:problems}). Four of them, the Rastrigin
 \citep{rastrigin1974,torn1989}, Ackley \citep{ackley1987}, Styblinski--Tang
-\citep{styblinski1990} and Griewank \citep{griewank1981} functions, are used in
-two and five dimensions to select and assess the settings of the method. Since
+\citep{styblinski1990} and Griewank \citep{griewank1981} functions, are widely used in the literature. Since
 the Griewank function becomes easier for local searches as the dimension grows
 \citep{locatelli2003}, since the Ackley function has a global trend that
 evolution strategies follow, and since the Rastrigin and
 Styblinski--Tang functions are separable, a structure aligned with the boxes of
-the subdivision, six functions were added for the comparison with the
-baselines, none of which was used to select the settings: the separable Schwefel
+the subdivision, six functions were added: the separable Schwefel
 \citep{schwefel1981} and Michalewicz \citep{michalewicz1996} functions; and the
 non-separable Levy function in the form of \citet{levy1985}, in which the term of
 each variable is weighted by a function of the next one, the Lunacek
@@ -922,23 +951,57 @@ method. The bounds of the added functions are therefore chosen so that every
 component of the global minimizer lies between $15$ and $35\%$ or between $65$
 and $85\%$ of its interval, with two and with ten subdivisions; the components
 of the Michalewicz function, which cluster near $\pi/2$, lie at least $2.8\%$
-of an interval from a face. The bounds of the four first functions, kept from
-the selection of the settings, do not satisfy this condition for every density
-(Appendix~\ref{app:problems}); these functions are therefore also solved in
-five dimensions with shifted bounds.
+of an interval from a face. The bounds of the four first functions do not
+satisfy this condition for every density (Appendix~\ref{app:problems}); these
+functions are therefore also solved with shifted bounds.
 
 The difficulty of each problem for a local solver is measured by a single SLSQP
 run from each starting point, with the budget of the other methods. A problem is
 called \emph{locally easy} in a given dimension when this run reaches the global
 minimum from at least half of the starting points.
 
-\paragraph{Methods and budget.} Every method is given a budget of equivalent
-evaluations, a gradient counting as one evaluation, as with an adjoint method:
-$500n$ in two and five dimensions and $2500$ in ten and twenty, i.e.\ the budget
-of five dimensions. Two configurations of the method are run, both with the
-swept convexity, four probes and the Hamming trust region of radius two: with
-ten subdivisions per variable, selected in two and five dimensions, and with
-two, i.e.\ the smallest number of binary variables. The baselines (all with fixed, untuned settings) are: the multistart algorithm
+\paragraph{Budget and common settings.} Every method is given a budget of
+$2500$ equivalent evaluations in ten and twenty dimensions, a gradient counting
+as one evaluation, as with an adjoint method. For every master solver, the
+sub-problems are solved by at most $10$ iterations of SLSQP from the centre of
+the box, the first boxes are the same, and $10n$ evaluations are kept for a final
+local optimization by L-BFGS-B over the whole design space, from the best point
+found. The first boxes form two covers of the subdivision, i.e.\ two sets of
+boxes in each of which every interval of every variable is visited once: $20$
+boxes with ten intervals per variable. The methods thus differ only in the
+choice of the following boxes.
+
+\paragraph{Comparison of the master solvers (Q1).} Six master solvers are
+compared: outer approximation (Section~\ref{sec:oa}), the surrogate master,
+RBFOpt \citep{costa2018}, NOMAD \citep{audet2022}, an implementation of mesh
+adaptive direct search, and two random choices, of a box within the trust region of
+Section~\ref{sec:trust} and of a box of the whole subdivision. RBFOpt and NOMAD
+are run with their default settings; since RBFOpt requires one more point than the
+number of variables, it receives a $21$st box in twenty dimensions, counted in its
+budget. The mixed-variable Gaussian processes of
+\citet{saves2023,saves2024kpls}, as released in SMT \citep{saves2024}, are compared
+in the same way, with ordered intervals and with unordered ones. The twelve test
+functions are the ten functions above and the Rastrigin and Ackley functions with
+shifted bounds, in ten and twenty dimensions, with ten intervals per variable and
+twenty seeds that were not used to select any setting.
+
+\paragraph{Boxes against unbounded local searches (Q2).} BOwLS is implemented
+from the article of \citet{gao2020}, which specifies neither the kernel nor the
+acquisition function. Twelve variants, i.e.\ three models and four local searches,
+are run on four functions with five seeds, and two are kept for the full comparison:
+the variant of best mean rank, whose covariance and acquisition function are those
+of the surrogate master, and the variant with an isotropic kernel and the expected
+improvement, both with local searches run to convergence. Since ten intervals have
+exactly the width of the spacing of the minima of the Rastrigin function on the
+bounds used, every box then contains one minimum of this function, which
+favours the subdivision. The comparisons are therefore
+repeated with $7$ and $13$ intervals per variable, whose widths are not multiples
+of this spacing, without adapting any other setting.
+
+\paragraph{Comparison with global optimization methods (Q3).} The method with the
+surrogate master is compared, with ten intervals per variable, with established
+global optimization methods on the ten functions, and on four of them with
+shifted bounds. The baselines (all with fixed, untuned settings) are: the multistart algorithm
 of GEMSEO with $50$ and $10$ starting points drawn by a Latin hypercube design
 (seeded from the starting point) and SLSQP (GEMSEO defaults, $10\,000$ total
 iterations apportioned across starts); CMA-ES \citep{hansen2001,hansen2016},
@@ -982,40 +1045,39 @@ perturbation of the last minimizer (pole strength starting at $1$, increased by
 $0.1$ up to $10$, with at most one mobile pole per variable per tunneling
 search).
 
-\paragraph{Measures and tests.} Every method is run from the same twenty
-starting points per problem, so that two methods are paired by starting point
-(except deterministic DIRECT and canonical DIRMIN). A run reaches the optimum
-when the difference between the best value found and the global minimum
-$f^\ast$ is below $10^{-4}\max(1,|f^\ast|)$. Success counts are compared by the
-exact McNemar test \citep{mcnemar1947}, with $p$-values corrected by the Holm
-procedure \citep{holm1979} over all comparisons within each dimension. Data
-profiles \citep{more2009} give the fraction of twenty targets---generated with
-\code{gemseo-benchmark}'s \code{TargetsGenerator} \citep{gemseobenchmark} by
-tracing the lower envelope of the pooled histories of the original benchmark
-pool across twenty logarithmic/adaptive levels from worst initial value to
-best attained value (and kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are
-profiled so that no published target shifts)---reached as a function of the
-number of evaluations; their area is compared with a $95\%$ bootstrap interval
-\citep{efron1979} paired over the starting points. Since the area pools
-problems of different difficulty, it is given by class of problems, and the
-success is given problem by problem.
+\paragraph{Measures and tests.} The methods are paired by seed, i.e.\ by starting
+point and by first boxes. A run reaches the optimum when the difference between
+the best value found and the global minimum $f^\ast$ is below
+$10^{-4}\max(1,|f^\ast|)$. The final values of two methods are compared on each
+function by the two-sided Wilcoxon signed-rank test, differences below $10^{-6}$
+being counted as ties, with the $p$-values corrected by the Holm procedure
+\citep{holm1979} over the functions of a dimension, at the level of $5\%$. The
+number of functions on which a method is significantly better and worse, the
+number of runs reaching the optimum and the mean rank are reported.
 
-\paragraph{Limitations of the protocol.} The density, the number of probes, the
-trust-region radius and the headroom factor of the sweep were selected on the
-four first functions in two and five dimensions, which favours the method on
-them. The initial boxes other than the one containing the starting point are
-drawn with the seed of the starting point, so that the twenty runs of a problem
-start from twenty designs. The DIRECT, EGO and TuRBO-1 baselines do not use
-gradients, unlike the present method, multistart, DIRMIN, MLSL, GEKPLS-EGO and
-tunneling; because of their cubic surrogate refitting cost, EGO ($500$
-evaluations in five dimensions) and GEKPLS-EGO ($200$ equivalent evaluations in
-five and ten dimensions) are evaluated at smaller budgets than $2500$ (and are
-therefore reported separately from the $2500$-evaluation win counts in
-Table~\ref{tab:class-areas}), and constrained DIRECT hybrids
-\citep{stripinis2019} are not evaluated on the bound-constrained analytic
-suite. The cost of the master problem is not included in the budget; the
-wall-clock time of every run is recorded (Appendices~\ref{app:methods}
-and~\ref{app:ablations}).
+\paragraph{Criteria.} The questions, the seeds and the criteria were written
+before the runs, and the outcome is reported whatever it is. A master solver is
+said to select the boxes better than a random choice, in a given dimension, when
+it is significantly better than both random choices on at least seven functions of
+twelve and significantly worse than either on none. In the comparisons with $7$
+and $13$ intervals, the reference is the random choice within the trust region
+only. The advantage of the boxes over BOwLS is said to hold for a number of
+intervals when the surrogate master is significantly better on at least seven
+functions and worse on at most one, in both dimensions and against both variants.
+
+\paragraph{Limitations of the protocol.} The settings of the surrogate master were
+selected on nine of the twelve functions, with other seeds, whereas the other
+solvers have their default settings; the results on the three other functions
+(Ackley, Griewank and Rastrigin, with their original bounds) are therefore also
+given separately. Seven of the twelve functions are unchanged by a permutation
+of their variables, which favours a surrogate whose hyperparameters are shared by
+all the variables. The performance of combinatorial Bayesian
+optimization methods was shown to depend on the structure of the optimum in
+synthetic problems \citep{papenmeier2023}; this is the reason for the functions
+with shifted bounds. The established methods are compared with ten intervals per
+variable only. The number of intervals is a choice of the user, and
+no rule is given to select it. The cost of the master problem is not included in
+the budget; the wall-clock time of every run is recorded.
 
 %% ---------------------------------------------------------------------------
 \section{Results}\label{sec:results}
