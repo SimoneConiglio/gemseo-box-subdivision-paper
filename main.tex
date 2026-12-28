@@ -121,8 +121,7 @@ multistart frameworks such as OQNLP \citep{ugray2007}, start local
 optimizations from points selected by sampling, filtering or perturbation of
 the current minimum, and evolution strategies such as CMA-ES
 \citep{hansen2001} adapt a search distribution from the ranking of the sampled
-points. In these methods, the location of the next local search is not derived
-from a cutting-plane model of the problem, and the information provided by the
+points. In these methods, the location of the next local search is not derived from a model of the values of the local solutions, and the information provided by the
 local solutions already obtained is exploited only partially.
 Tunneling methods \citep{levy1985,levygomez1985} are deterministic alternatives
 based on the same local optimizers. A minimization phase, which provides a local
@@ -149,8 +148,8 @@ here, tunneling, filled function and deflation methods rely on gradient-based
 local optimizations and generate a sequence of local minima of decreasing
 value. They differ in the way the next starting point is chosen: in tunneling
 and deflation methods it is obtained by solving an auxiliary problem around the
-last minimum, whereas in the present method it is selected by a master problem
-from the cuts of all the regions already explored. Partitioning
+last minimum, whereas in the present method it is selected by a master problem from the
+results of all the regions already explored. Partitioning
 methods divide the design space into boxes and refine the most promising ones.
 DIRECT \citep{jones1993} selects the boxes from an implicit Lipschitz bound,
 with later improvements introducing two-step global--local selection and
@@ -217,7 +216,7 @@ partitioning for polynomial problems \citep{nagarajan2019}. The latter
 piecewise-partitioning methods are the closest rigorous relatives of the
 present approach, in which the simulation is treated as a differentiable black
 box without algebraic expressions or Hessian bounds, the partition is fixed,
-and the convex relaxation is replaced by cuts built from local solutions. In
+and the convex relaxation is replaced by a model built from local solutions. In
 local branching \citep{fischetti2003}, later extended to non-convex MINLPs
 within variable neighbourhood search \citep{liberti2011}, the search of the
 master problem is restricted to a neighbourhood of the incumbent defined by a
@@ -458,8 +457,7 @@ After the solution of $N$ sub-problems, the master problem contains the cuts
   \qquad i = 1, \dots, N,
 \end{equation}
 and $\eta$ is minimized over the one-hot polytope, subject to a trust region
-around the incumbent box (Section~\ref{sec:trust}). The lower envelope of the
-cuts,
+around the incumbent box (Section~\ref{sec:trust}). The upper envelope of the cuts,
 $\hat v(\alpha) = \max_i [v(\alpha^{(i)}) + s^{(i)\top}(\alpha-\alpha^{(i)})]$, is
 defined for every box, whether it has been solved or not, and is used by the
 master problem to rank the boxes not yet solved. The efficiency of the
@@ -515,12 +513,12 @@ therefore considered.
 \begin{figure}[tbp]
   \centering
   \input{figures/convexification.tex}
-  \caption{Contribution $\kappa\,\alpha_{j,k}(\alpha_{j,k}-1)$ of one relaxed
-    one-hot variable to the convexification term $\kappa \Phi(\alpha)$, for three
-    values of $\kappa$. The term vanishes at the integer values, so that the
+  \caption{Contribution $\gamma\,\alpha_{j,k}(\alpha_{j,k}-1)$ of one relaxed
+    one-hot variable to the convexification term $\gamma \Phi(\alpha)$, for three
+    values of $\gamma$. The term vanishes at the integer values, so that the
     discrete problem is unchanged, and lowers the relaxation between them by up
-    to $\kappa/4$. In the master problem, whose variables are binary, only its
-    effect on the slopes remains: a cut is lowered by $2\kappa/n_c$ per
+    to $\gamma/4$. In the master problem, whose variables are binary, only its
+    effect on the slopes remains: a cut is lowered by $2\gamma/n_c$ per
     component changed.}
   \label{fig:convexification}
 \end{figure}
@@ -529,16 +527,16 @@ therefore considered.
 convex with respect to the relaxed one-hot variables and vanishes at every
 integer point is added to the value function:
 \begin{equation}\label{eq:convexification}
-  \tilde v(\alpha) = v(\alpha) + \kappa\, \Phi(\alpha),
+  \tilde v(\alpha) = v(\alpha) + \gamma\, \Phi(\alpha),
   \qquad
   \Phi(\alpha) = \frac{1}{n_c}\sum_{j}\sum_{k} \alpha_{j,k}(\alpha_{j,k}-1),
 \end{equation}
 where $n_c$ is the number of categorical components
 (Fig.~\ref{fig:convexification}). Since $\Phi = 0$ for every one-hot vector, the
-discrete problem is unchanged, while for a sufficiently large value of $\kappa$
+discrete problem is unchanged, while for a sufficiently large value of $\gamma$
 the non-convexity of $v$ over the relaxed polytope is compensated. In practice,
 only the slopes are modified, according to
-$s^{(i)} \gets s^{(i)} + (\kappa/n_c)(2\alpha^{(i)} - 1)$.
+$s^{(i)} \gets s^{(i)} + (\gamma/n_c)(2\alpha^{(i)} - 1)$.
 This term, which is implemented in the master problem of
 \code{gemseo-bilevel-outer-approximation} \citep{gemseobilevel}, has the form of the underestimator of the $\alpha$BB method
 \citep{androulakis1995,adjiman1998} applied to the relaxed binary variables,
@@ -546,7 +544,7 @@ whose bounds are $0$ and $1$, and is likewise related to quadratic convex
 reformulations (QCR) of binary programs \citep{billionnet2016,rostami2023}. It
 is therefore applied in the space of the box
 selection and not in that of the design variables $x$. As a consequence, no
-bound on the Hessian of $f$ is available to determine $\kappa$, and the term does
+bound on the Hessian of $f$ is available to determine $\gamma$, and the term does
 not become tighter as the boxes become smaller.
 
 \begin{figure}[tbp]
@@ -651,17 +649,16 @@ correction~\eqref{eq:repair-hamming}. The corrected slopes $\tilde s^{(i)}$ are 
 place of $s^{(i)}$ in the cuts~\eqref{eq:cuts} (Fig.~\ref{fig:repair}).
 
 The convexification constant and the adaptive repair can be combined in
-principle. In this work, every experiment uses the adaptive
-repair~\eqref{eq:repair-hamming} alone, and the constant
+principle. In this work, every experiment uses an adaptive repair alone, and the constant
 is used only in the convergence analysis of Appendix~\ref{sec:convergence}.
-Since $\Phi = 0$ at every one-hot vector, the only effect of $\kappa$
+Since $\Phi = 0$ at every one-hot vector, the only effect of $\gamma$
 in the master problem is that on the slopes: the cut built at $\alpha^{(i)}$ is
-lowered by $2\kappa/n_c$ for each component in which a box differs from
-$\alpha^{(i)}$, i.e. by up to $2\kappa$. A large value of $\kappa$ therefore
+lowered by $2\gamma/n_c$ for each component in which a box differs from
+$\alpha^{(i)}$, i.e. by up to $2\gamma$. A large value of $\gamma$ therefore
 lowers the cuts at distant boxes, but no value is known to make them valid,
 since no bound on the non-convexity of $v$ with respect to $\alpha$ is
 available, and the lower bound of the master problem is lowered by the same
-amount, so that the optimality gap cannot close. Moreover, when $\kappa$
+amount, so that the optimality gap cannot close. Moreover, when $\gamma$
 exceeds the value required to compensate the non-convexity, every box not yet
 solved is ranked before the incumbent, and the method tends towards an
 enumeration of the boxes. The constant therefore has a useful range bounded on
@@ -690,7 +687,7 @@ the boxes no longer reflects the landscape.
   \label{fig:sweep}
 \end{figure}
 
-\paragraph{Swept convexity.} Both $\kappa$ and $\delta$ are expressed in the
+\paragraph{Swept convexity.} Both $\gamma$ and $\delta$ are expressed in the
 units of the objective function, and have to be specified before any information
 on this function is available, whereas a suitable value depends on the range of
 the function. To avoid this calibration, the parallel probes of the master problem,
@@ -984,11 +981,11 @@ library \citep{gallard2018} based on the Benders formulation of
 \code{gemseo-bilevel-outer-approximation} \citep{gemseobilevel}. The user provides the
 disciplines, the design space and the number of subdivisions, and a mapping
 discipline computes $x(\xi,\alpha)$ with its analytic Jacobian. The
-sub-problems are solved by SLSQP \citep{kraft1988} (capped at $10$ iterations with
-the surrogate master and $40$ in Appendix~\ref{app:oa},
+sub-problems are solved by SLSQP \citep{kraft1988} (capped at $10$ iterations in the comparisons of Section~\ref{sec:protocol} and $40$
+with the settings of Appendix~\ref{app:oa},
 with GEMSEO's default convergence tolerances, \code{ftol\_rel = ftol\_abs = xtol\_rel = xtol\_abs = 1e-9})
 for the analytic problems and by MMA \citep{svanberg1987,gemseomma} for the
-topology optimization problem. The master MILPs are solved by CBC
+topology optimization problem. The master problems of the outer approximation are solved by CBC
 \citep{forrest2024} through OR-Tools \citep{perron2024}, without time limit,
 or, in the diameter-scheduled high-dimensional configuration
 (Section~\ref{sec:trust}) in one hundred dimensions and on the cantilever, by
@@ -1060,7 +1057,11 @@ compared: outer approximation (Section~\ref{sec:oa}), the surrogate master,
 RBFOpt \citep{costa2018}, NOMAD \citep{audet2022}, an implementation of mesh
 adaptive direct search, and two random choices, of a box within the trust region of
 Section~\ref{sec:trust} and of a box of the whole subdivision. RBFOpt and NOMAD
-are run with their default settings; since RBFOpt requires one more point than the
+were retained after a trial on four functions in ten dimensions with five other
+seeds. Two other solvers, SMAC \citep{lindauer2022} and CMA-ES with margin
+\citep{hamano2022}, reached the optimum in one and three of its $20$ runs, against
+$13$ for RBFOpt and $10$ for NOMAD, and CASMOPOLITAN \citep{wan2021}, which reached it
+in eight, took $16$ minutes per run. RBFOpt and NOMAD are run with their default settings; since RBFOpt requires one more point than the
 number of variables, it receives a $21$st box in twenty dimensions, counted in its
 budget. The mixed-variable Gaussian processes of
 \citet{saves2023,saves2024kpls}, as released in SMT \citep{saves2024}, are compared
@@ -1088,8 +1089,10 @@ of this spacing, without adapting any other setting.
 surrogate master is compared, with ten intervals per variable, with established
 global optimization methods on the ten functions, and on four of them with
 shifted bounds, from the same twenty starting points. In this comparison, the runs of
-the method may stop before the budget is spent, on the criteria of
-Section~\ref{sec:stopping}, whereas these criteria are ignored in the two previous ones. The
+the method may stop before the budget is spent, on the stall and on repeated values
+(Section~\ref{sec:stopping}), whereas these criteria are ignored in the two previous
+ones. The numbers of runs reaching the optimum may therefore differ from those of
+the comparison of the master solvers, whose seeds are also different. The
 starting points of the Styblinski--Tang function in ten dimensions were used to choose
 the number of covers. The baselines (all with fixed, untuned settings) are: the multistart algorithm
 of GEMSEO with $50$ and $10$ starting points drawn by a Latin hypercube design
@@ -1275,7 +1278,8 @@ in ten dimensions and seven in twenty, and better on two and none.
 
 \paragraph{Outer approximation.} With the Hamming
 correction~\eqref{eq:repair-hamming}, the outer approximation is better than a
-random box of the subdivision on eleven and nine functions, but it is better than a random box of
+random box of the subdivision on eleven functions in ten dimensions and nine in
+twenty, where it is worse on one. It is better than a random box of
 the trust region on none, and worse on four functions in ten dimensions and
 eight in twenty. This correction is not the only cause
 (Table~\ref{tab:corrections}). It does degrade the selection: the least-squares
@@ -1421,16 +1425,21 @@ the Michalewicz and rotated Rastrigin functions, and that of the rotated Styblin
 runs in ten dimensions, against $19$ for the outer approximation with two
 intervals, and in four only in twenty. On the three functions which were not
 used to tune the surrogate, the optimum is reached in $60$ and $53$ runs of $60$, against
-at most $27$ and $20$ for the established methods.
+at most $27$ and $20$ for the established methods. The runs of box subdivision end
+before $2300$ evaluations in $108$ cases of $200$ in ten dimensions and $32$ in twenty.
 
 \paragraph{Domain centre.} DIRMIN starts its first local search at the centre of
-the domain, which lies in the basin of the global minimum for the
-Styblinski--Tang and Lunacek functions with their original bounds. When the bounds of the Styblinski--Tang function are shifted so
-that this is no longer the case, DIRMIN reaches its optimum in no run in twenty
-dimensions (Table~\ref{tab:global-shifted}). Similarly, when the first local search is started from the paired
+the domain. With the original bounds, this search alone reaches the global minimum of the
+Styblinski--Tang and Lunacek functions in ten and twenty dimensions, and that of
+the Ackley function in ten. The centre lies in the basin of the global minimum for the
+Styblinski--Tang function only; for the two others, the first steps of SLSQP leave the
+basin of the centre. When the bounds of the Styblinski--Tang function are shifted so
+that the centre is no longer in this basin, DIRMIN reaches its optimum in no run in twenty
+dimensions, but still in all runs in ten (Table~\ref{tab:global-shifted}). Similarly, when the first local search is started from the paired
 starting
 point instead of the centre, DIRMIN reaches the optimum of the Ackley
-function in ten dimensions in no run instead of twenty.
+function in ten dimensions in no run instead of twenty, whereas its results on the
+Styblinski--Tang and Lunacek functions are unchanged.
 
 \begin{table}[t]
   \centering
@@ -1510,18 +1519,14 @@ with MMA, and by CMA-ES (initial step size $0.25$) minimizing $\log(C+1)$ plus
 a penalty weight of $1000$ times the volume violation. This problem was not
 used to select the settings of the method.
 
-Canonical DIRMIN is not applied to this problem: it is bound-constrained
-(ranking hyper-rectangle centres by raw objective value without nonlinear
-constraint handling, though constrained or penalized DIRECT hybrids exist
-\citep{stripinis2019}), its centre-first $O(n)$ trisection starts from a
-degenerate layout in which all $18$ bars are stacked identically at the centre
-of the domain, and within the roughly $60$ MMA solves allowed by the budget it
-would barely move beyond single-coordinate perturbations of that centre. Global
-Kriging baselines (EGO and GEKPLS-EGO) are intractable at $108$ dimensions and
-$56\,000$ evaluations; while local trust-region Bayesian optimization (TuRBO-1)
-caps its GP size and admits constrained extensions \citep{eriksson2021}, it is
-derivative-free and degrades severely without adjoint sensitivities in $108$
-dimensions, as already illustrated by penalized CMA-ES.
+Canonical DIRMIN is not applied to this problem: it does not handle nonlinear
+constraints, although constrained variants of DIRECT exist \citep{stripinis2019}, its
+first point, the centre of the domain, is a degenerate layout in which the $18$ bars
+coincide, and the budget allows about $60$ runs of MMA, fewer than the $108$
+directions of its first division. Global Kriging methods (EGO and GEKPLS-EGO) are not run
+because of the cost of their model with $108$ variables and $56\,000$ evaluations.
+TuRBO-1, whose extension to constraints exists \citep{eriksson2021}, is not run either;
+it does not use the adjoint sensitivities.
 
 \begin{table}[t]
   \centering
@@ -1585,35 +1590,22 @@ centre of the box of the initial design with the bounds of this box, and $82.07$
 after $57$ sub-problems: the first sub-problem gives most of the decrease, and
 the $56$ boxes selected by the master problem a further $0.63\%$. The multistart
 approach obtains $82.38$, and the classic tunneling method $82.92$. With two
-intervals, by contrast, the method collapses to $C = 97.09$ ($+15.5\%$ worse
-than standalone MMA): because every sub-problem restarts at the box centre
-($\xi = 1/2$) and each pose variable has only two coarse half-intervals,
-multiple bars are forced to start stacked on identical half-box centres,
-destroying the spatial distribution of the preset layout and trapping MMA in
-degenerate topologies (the same centre-stacking pathology noted above for
-DIRMIN). Initializing the first sub-problem at the actual initial design
-$x^{(0)}$ rather than $\xi = 1/2$ would avoid destroying a structured initial
-layout under coarse subdivisions. CMA-ES, used without any adaptation to this
+intervals, the outer approximation obtains $C = 97.09$, $15.5\%$ above MMA from the
+initial design. A probable cause is the start of every sub-problem at the centre of
+its box: with two intervals, the centre of a bar can only start at four positions, so that
+several of the $18$ bars start at the same one and the layout of the preset is lost. Starting
+the first sub-problem at the initial design instead was not tested. CMA-ES, used without any adaptation to this
 problem, ends at $525.07$. With $540$ binary variables and a trust region of
 two changed components among $54$, the ten-interval method performs a local
 combinatorial search over the poses of a few bars rather than a global
 exploration of the $10^{54}$ boxes. The differences between the
 gradient-based global methods (ten-interval box subdivision, multistart and
-tunneling), at most $1.9\%$, rest on a single run of each method on one mesh
-(a feasibility demonstration rather than a statistical benchmark), and the
+tunneling), at most $1.8\%$, rest on a single run of each method on one mesh, and the
 global optimum of this problem is unknown.
 
 Sequentially, the run of the outer approximation with ten intervals took
-$5.7$~hours for the $56\,000$ analyses and its master problems (with $540$
-binary variables and nine probes per iteration; master-problem time was not
-recorded separately from the finite-element solves). Accounting for parallel
-local solves (ignoring master-problem overhead), the outer approximation with ten intervals
-reaches $C = 82.89$, i.e.\ $1\%$ above its best compliance, after $588$ sequential
-analyses versus $9445$ for multistart (dropping to $471$ analyses for
-multistart with nine or more workers); note, however, that $82.89$ is reached
-inside the very first sub-problem (which ends at $82.59$), before the master
-problem has been called, so this early milestone reflects box-bounded MMA from
-the initial box centre rather than the outer-approximation master.
+$5.7$~hours for the $56\,000$ analyses and its master problems, whose time was not
+recorded separately.
 
 %% ---------------------------------------------------------------------------
 \section{Discussion and conclusions}\label{sec:conclusion}
@@ -1651,7 +1643,7 @@ twenty dimensions.
 
 On the topology optimization problem, the surrogate master obtained the lowest
 compliance, $3.1\%$ below that of MMA from the initial design. Since the
-selection of the boxes at random gives compliances at most $1.2\%$ higher, and multistart a compliance $1.2\%$ higher, with a single run
+selection of the boxes at random gives compliances at most $1.1\%$ higher, and multistart a compliance $1.2\%$ higher, with a single run
 per setting, no advantage of the master solver, or of the subdivision, can be
 claimed on this problem.
 
@@ -1749,7 +1741,7 @@ bound).
   region, stall, budget, iteration limit or test on repeated values, the boxes
   already solved being excluded by no-good constraints. Assume that
   \begin{enumerate}
-    \item $\kappa \ge \frac{n_c}{2}(R + S)$;
+    \item $\gamma \ge \frac{n_c}{2}(R + S)$;
     \item $f$ is twice continuously differentiable in a neighbourhood of its
       global minimizer $x^\ast$ and its Hessian is positive definite at
       $x^\ast$, so that $f$ is strictly convex in a ball centred on $x^\ast$;
@@ -1772,7 +1764,7 @@ bound).
   |(1-\xi_j)(l_{j,k'}-l_{j,k}) + \xi_j(u_{j,k'}-u_{j,k})| \le S$.
   Hence the raw slope term $s^{(i)\top}(\alpha^{(l)} - \alpha^{(i)})$ is at
   most $dS$, while the convexification lowers the cut by
-  $2d\kappa/n_c \ge d(R + S)$. Therefore
+  $2d\gamma/n_c \ge d(R + S)$. Therefore
   $v(\alpha^{(i)}) + \tilde s^{(i)\top}(\alpha^{(l)} - \alpha^{(i)}) \le
   v(\alpha^{(i)}) - dR \le \min_x f$: every cut is valid at every box, and lies
   below the incumbent value at every box not yet solved. The lower bound of the
@@ -1821,7 +1813,7 @@ selection of the settings, lie at $0.10$ (Rastrigin), $0.51$ (Ackley), $0.996$
 subdivisions, and at $0.82$, $0.90$, $0.40$ and $0.97$ with two: the minimizer
 of the Ackley function is near the centre of its box with ten subdivisions, and
 that of the Styblinski--Tang function next to a face. These functions are also
-solved in five dimensions with the shifted bounds $[-3.3, 6.7]^n$,
+solved in five, ten and twenty dimensions with the shifted bounds $[-3.3, 6.7]^n$,
 $[-23.8, 39.8]^n$, $[-4.6, 5.4]^n$ and $[-15, 105]^n$, which place every
 minimizer between $15$ and $35\%$ or between $65$ and $85\%$ of its interval,
 like those of the added functions but the Michalewicz one.
@@ -1856,7 +1848,19 @@ like those of the added functions but the Michalewicz one.
 The results of this appendix were obtained with the outer approximation of
 Section~\ref{sec:oa}, the Hamming correction and the settings of its own
 study: at most $40$ iterations per sub-problem, four first boxes and no final local
-optimization.
+optimization. Unless otherwise stated, the budget is $500n$ equivalent evaluations in two and five
+dimensions and $2500$ in ten and twenty, and the runs are made from the twenty
+starting points of the comparison with the global optimization methods.
+
+\paragraph{Measures.} In this appendix and the following ones, the numbers of
+starting points from which the optimum is reached are compared by the exact McNemar
+test \citep{mcnemar1947} with the Holm correction. A data profile \citep{more2009}
+gives the fraction of twenty targets reached as a function of the number of
+evaluations. The targets of a problem are generated by \code{gemseo-benchmark}
+\citep{gemseobenchmark} between the worst initial value and the best value reached by
+the methods, and the area under the profile, between $0$ and $1$, measures the speed
+of a method as well as its final value. The areas of two methods are compared by a
+$95\%$ bootstrap interval \citep{efron1979} paired over the starting points.
 
 \subsection{Selection of the boxes}\label{sec:oa-selection}
 
@@ -1966,8 +1970,8 @@ significantly.
 \paragraph{Answer.} The contribution of the master problem depends on the
 number of intervals per variable as well as on the number of boxes. With ten
 intervals per variable, the selection by the cuts is better than a random
-choice within the trust region in five dimensions, equivalent in two and twenty
-dimensions, and worse in ten dimensions, where the slopes set to zero or random
+choice within the trust region in five dimensions, not significantly different in
+area in two and twenty dimensions, and worse in ten dimensions, where the slopes set to zero or random
 also improve on the configuration. With two intervals per variable in ten and
 twenty dimensions, it is better than a random choice. In this case, local minima
 often lie strictly inside the boxes, the post-optimal
