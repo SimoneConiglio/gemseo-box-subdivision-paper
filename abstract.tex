@@ -1,8 +1,8 @@
-For multimodal problems, the design reached by a gradient-based solver depends on the
+On multimodal problems, the design reached by gradient-based solvers depends on the
 starting point. A bi-level formulation is considered, in which the design space is divided into boxes: the value of a box is
 given by a local optimization within it, and an integer
 master problem selects the boxes. Master solvers are
-compared for the same boxes and the same budget on twelve analytic functions in ten
+compared for the same boxes and budget on twelve analytic functions in ten
 and twenty dimensions: outer approximation, whose cuts use post-optimal
 sensitivities, solvers of the literature, random choices, and a Gaussian process over interval
 indices. With ten intervals per
@@ -12,8 +12,7 @@ within a trust region, whereas the outer approximation is better than this rando
 function. Against established global optimization methods on ten functions, it succeeds, in ten dimensions, in 154 runs of 200 with ten intervals and in 111 and
 110 with seven and thirteen, against at most 80. In twenty dimensions,
 it succeeds in 131 runs with ten, against at most 81, but in 87 and 74
-only with seven and thirteen: the advantage depends on this number, for
-which no selection rule is available. On a topology
-optimization problem with 108 variables, single runs with the proposed master
-solver and with boxes selected at random differ by about 1\%, and no advantage of the
+only with seven and thirteen. No selection rule is available for this number, and
+DIRMIN is faster at small budgets. On a topology
+optimization problem with 108 variables, single runs with the proposed master solver and with random boxes differ by about 1\%, and no advantage of the
 former can be claimed.
