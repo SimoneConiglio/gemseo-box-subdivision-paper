@@ -39,6 +39,9 @@
 \usetikzlibrary{arrows.meta,positioning,fit}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
+% Colours of the figures, also those of the plots.
+\definecolor{figblue}{HTML}{257DE0}
+\definecolor{figred}{HTML}{BF0000}
 
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\code}[1]{\texttt{\hyphenchar\font=45\relax #1}}
@@ -323,10 +326,10 @@ sub-problem.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.48\linewidth]{figures/subdivision.png}\hfill
-  \includegraphics[width=0.48\linewidth]{figures/complexity.pdf}
-  \caption{Left: Cartesian subdivision of a two-dimensional design space.
-    Right: number of boxes $\prod_j m_j$ and number of binary variables of the
+  \includegraphics[width=\linewidth]{figures/subdivision.pdf}
+  \caption{Left: Cartesian subdivision of a two-dimensional design space, with the
+    Rastrigin function in the background; one box is outlined in blue, and the global minimum is
+    marked by a star. Right: number of boxes $\prod_j m_j$ and number of binary variables of the
     master problem $\sum_j m_j$ as functions of the number of design
     variables.}
   \label{fig:subdivision}
@@ -382,12 +385,13 @@ constraint and the master problem is solved again.
 
 \begin{figure}[t]
   \centering
-  \resizebox{\linewidth}{!}{\input{figures/bilevel.tex}}
+  \input{figures/bilevel.tex}
   \caption{Exchanges between the master problem, which selects the box
-    $\alpha^{(i)}$, here by a mixed-integer linear program (MILP) over the
-    cuts~\eqref{eq:cuts} of outer approximation, and the sub-problem, a nonlinear program (NLP) which returns the local
-    optimum $v(\alpha^{(i)})$ in this box and its sensitivity $s^{(i)}$, from
-    which a new cut is built.}
+    $\alpha^{(i)}$ by means of a model of the values of the boxes, and the
+    sub-problem, a nonlinear program which returns the local optimum
+    $v(\alpha^{(i)})$ in this box. The model is a surrogate
+    (Section~\ref{sec:surrogate}) or the cuts of outer approximation
+    (Section~\ref{sec:oa}), which also use the sensitivity $s^{(i)}$.}
   \label{fig:bilevel}
 \end{figure}
 
@@ -1532,13 +1536,15 @@ dimensions, as already illustrated by penalized CMA-ES.
 \end{table}
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{figures/cantilever_ggp.png}
-  \caption{Short cantilever problem; box subdivision with the outer approximation as
-    the master solver. Top: best feasible designs obtained by each method. Bottom: best feasible compliance as a function of the number of
-    designs evaluated, on a logarithmic axis; the curve of the multistart
-    approach coincides with that of MMA up to $761$ designs, that of the classic
-    tunneling method is drawn at the minima it finds, and that of the
-    configuration with two intervals, above $97$, is outside the axis.}
+  \includegraphics[width=\linewidth]{figures/cantilever_ggp.pdf}
+  \caption{Short cantilever problem. Top: best feasible designs; the surrogate master
+    is that with $450$ iterations per box. Bottom: best feasible compliance as a
+    function of the number of designs evaluated, on a logarithmic axis. The curve of the
+    multistart approach coincides with that of MMA up to $761$ designs, that of
+    the classic tunneling method is drawn at the minima it finds, and that of the
+    outer approximation with two intervals, above $97$, is outside the axis. The
+    last designs of the runs with the surrogate and with random boxes are those of
+    the final MMA.}
   \label{fig:cantilever}
 \end{figure}
 MMA from the initial design terminates at $C = 84.03$
@@ -1868,16 +1874,15 @@ box of the global minimizer is solved at the fifth iteration.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/exploration.pdf}
-  \caption{Exploration of the method for the Rastrigin function, $n = 2$, swept
+  \caption{Exploration of the outer approximation for the Rastrigin function, $n = 2$, swept
     convexity, four probes and $10 \times 10$ boxes, one starting point. Top
-    left: boxes of the initial design of experiments, coloured by their value
-    $v$, the incumbent being outlined in black. Next four panels: master problem
+    left: boxes of the initial design of experiments, coloured by their value $v$, the lowest being the darkest, the incumbent being outlined in black. Next four panels: master problem
     of each probe at the second iteration, with its trust-region radius $\Delta$
     and its margin $\delta$, an arrow marking a value of the ladder replaced by
     the next one after a box already solved was proposed; the boxes of its
     trust region are coloured by the
     prediction of the outer approximation, the boxes already solved are marked
-    by dots, and the box selected is outlined in blue. The boxes selected by the
+    by dots, and the box selected is outlined in red. The boxes selected by the
     previous probes of the iteration are excluded. Bottom right: boxes solved
     during the run, coloured by their value and numbered by iteration, the global
     optimum being marked by a star.}
