@@ -101,7 +101,8 @@ more often than to density-based ones. Evolutionary and other black-box
 approaches to topology optimization are reviewed by \citet{guirguis2020}; an
 evolutionary level set method based on moving morphable components was applied
 to crashworthiness design by \citet{bujny2018}, and a Kriging-assisted variant of
-this method by \citet{raponi2019}. These approaches require many evaluations of
+this method by \citet{raponi2019}. Efficient global optimization was applied to the
+moving morphable components of friction dampers by \citet{denimal2022}. These approaches require many evaluations of
 the objective function and do not use its gradient. Gradient-based tunneling
 was combined with the geometry projection method by \citet{zhang2018tunneling},
 as discussed below. None of these approaches certifies the global optimality of
@@ -158,7 +159,8 @@ diagonal and simplicial Lipschitz partitioning methods
 \citep{sergeyev2017,paulavicius2014}. Hybrid partitioning approaches combine
 box subdivision with local searches, including multilevel coordinate search
 \citep{huyer1999} and DIRMIN \citep{liuzzi2010}, which launches gradient-based
-local minimizations from potentially optimal hyper-rectangles of DIRECT, while
+local minimizations from potentially optimal hyper-rectangles of DIRECT, HALO \citep{dagostino2026} couples a partition based on local estimates of the
+Lipschitz constant with local searches, while
 optimistic optimization \citep{munos2011} explores a hierarchical partition
 without knowledge of the smoothness of the function. These methods rely on
 explicitly maintaining a growing set of sub-regions, whose number grows
@@ -192,7 +194,9 @@ not on the values of the objective, with two differences. First, the choice is
 discrete: a box is selected in a finite set, so that the solvers of integer
 programming apply. Second, the local search is bounded by the box, so that two
 different boxes explore two different regions, whereas two starting points of an
-unbounded search may lead to the same minimum.
+unbounded search may lead to the same minimum. In the quasi-multistart framework of
+\citet{regis2013}, the starting points of the local searches are also chosen with a
+response surface, built on the values of the objective.
 
 The method proposed in this work relies on the decomposition techniques
 developed for mixed-integer nonlinear programming (MINLP)
@@ -293,7 +297,7 @@ The contributions are the formulation of a multimodal continuous problem as an
 integer problem over a Cartesian subdivision, with a sub-problem in normalized
 variables whose post-optimal sensitivity is available
 (Section~\ref{sec:method}); a master solver based on a Gaussian process over the
-interval indices, minimized by cuts and mixed-integer linear programming; and a
+interval indices; and a
 comparison of master solvers under a common protocol, with criteria fixed before
 the runs (Section~\ref{sec:protocol}), on analytic problems and on a feature-based
 topology optimization problem with $108$ design variables
@@ -660,20 +664,18 @@ the box, the first boxes are the same, and $10n$ evaluations are kept for a fina
 local optimization by L-BFGS-B over the whole design space, from the best point
 found. The first boxes form two covers of the subdivision, i.e.\ two sets of
 boxes in each of which every interval of every variable is visited once: $20$
-boxes with ten intervals per variable. The methods thus differ only in the
-choice of the following boxes.
+boxes with ten intervals per variable. The methods thus differ in the choice of the following boxes. RBFOpt needs one more
+first box in twenty dimensions, and some runs of the outer approximation end before the
+budget is spent (Table~\ref{tab:corrections}).
 
-\paragraph{Comparison of the master solvers (Q1).} Six master solvers are
-compared: outer approximation (Section~\ref{sec:oa}), the surrogate master,
+\paragraph{Comparison of the master solvers (Q1).} Eight master solvers are compared: outer approximation (Section~\ref{sec:oa}), the surrogate master,
 RBFOpt \citep{costa2018}, NOMAD \citep{audet2022}, an implementation of mesh
 adaptive direct search, and two random choices, of a box within the trust region of Section~\ref{sec:oa} and of a box of the whole subdivision. RBFOpt and NOMAD
 were retained after a trial on four functions in ten dimensions with five other
 seeds. Two other solvers, SMAC \citep{lindauer2022} and CMA-ES with margin
 \citep{hamano2022}, reached the optimum in one and three of its $20$ runs, against
 $13$ for RBFOpt and $10$ for NOMAD, and CASMOPOLITAN \citep{wan2021}, which reached it
-in eight, took $16$ minutes per run. RBFOpt and NOMAD are run with their default settings; since RBFOpt requires one more point than the
-number of variables, it receives a $21$st box in twenty dimensions, counted in its
-budget. The mixed-variable Gaussian processes of
+in eight, took $16$ minutes per run. RBFOpt and NOMAD are run with their default settings; the $21$st box of RBFOpt in twenty dimensions is counted in its budget. The mixed-variable Gaussian processes of
 \citet{saves2023,saves2024kpls}, as released in SMT \citep{saves2024}, are compared
 in the same way, with ordered intervals and with unordered ones. The twelve test
 functions are the ten functions above and the Rastrigin and Ackley functions with
@@ -703,8 +705,7 @@ the method may stop before the budget is spent, on the stall and on repeated val
 (Appendix~\ref{sec:stopping}), whereas these criteria are ignored in the two previous
 ones. The numbers of runs reaching the optimum may therefore differ from those of
 the comparison of the master solvers, whose seeds are also different. The
-starting points of the Styblinski--Tang function in ten dimensions were used to choose
-the number of covers. The methods are a multistart of SLSQP, CMA-ES
+The methods are a multistart of SLSQP, CMA-ES
 \citep{hansen2001,hansen2016} and its variant with restarts IPOP-CMA-ES
 \citep{auger2005}, DIRECT \citep{jones1993}, with and without local bias, DIRMIN
 \citep{liuzzi2010}, multilevel single linkage (MLSL) \citep{rinnooykan1987},
@@ -713,7 +714,9 @@ efficient global optimization (GEKPLS-EGO) \citep{bouhlel2019gekpls,bouhlel2019}
 classic tunneling method \citep{levy1985,levygomez1985}. DIRECT and DIRMIN are deterministic and
 ignore the starting point; since the first local search of DIRMIN starts at the centre of the
 domain, a variant without this search (\emph{DIRMIN, no centre}) is also run.
-None of these methods was tuned; their settings are given in
+GEKPLS-EGO is limited to $200$ evaluations by the cost of its model, so that its
+comparison is not made at equal budget. CMA-ES, DIRECT and TuRBO-1 use no gradient and
+no final local optimization, contrary to box subdivision. None of these methods was tuned; their settings are given in
 Table~\ref{tab:settings} (Appendix~\ref{app:settings}).
 
 \paragraph{Measures and tests.} The methods are paired by seed, i.e.\ by starting
@@ -738,11 +741,36 @@ only. The advantage of the boxes over BOwLS is said to hold for a number of
 intervals when the surrogate master is significantly better on at least seven
 functions and worse on at most one, in both dimensions and against both variants.
 
+\paragraph{Development of the surrogate master.} The surrogate master was developed in
+three rounds, in each of which a setting was selected, frozen, and then compared
+with the previous version or with a random box of the trust region under a criterion
+written beforehand. The first version started from
+four boxes. On the starting points of the comparison with the global optimization
+methods, it did not meet its criterion in ten dimensions, being worse than the random
+choice on the Styblinski--Tang function. The covers were then introduced, and their
+number was selected with, among others, these starting points for this function. The
+second version met the criterion on new seeds. Compared with the global
+optimization methods from their starting points, it reached the optimum in $118$ runs of $200$ in
+ten dimensions, against $80$ for DIRMIN, but in $42$ only in twenty, against $81$, where it was
+significantly worse than DIRMIN on six functions of ten. The number of iterations per
+sub-problem was then reduced from $40$ to $10$, and the final local optimization
+was added; both were selected on seven functions with other seeds. The third version, which is
+that of this article, was confirmed against the second one on new seeds, and compared again with
+the global optimization methods from the same starting points. The comparison of
+question Q3 is therefore not independent of the development of the method, contrary
+to that of question Q1, whose seeds are new.
+
 \paragraph{Limitations of the protocol.} The settings of the surrogate master were
 selected on nine of the twelve functions, with other seeds, whereas the other
 solvers have their default settings; the results on the three other functions
 (Ackley, Griewank and Rastrigin, with their original bounds) are therefore also
-given separately. Seven of the twelve functions are unchanged by a permutation
+given separately. These functions are not a fully independent test, since their versions
+with shifted bounds were used for the selection and since their results were known from the
+first two rounds. The runs of a function are
+often all successful or all unsuccessful: the unit of comparison is the function, and the
+total numbers of runs reaching the optimum depend on the functions retained. For the deterministic methods, the
+value repeated for the twenty seeds is compared with twenty runs of the other method, so that the test
+does not account for the variability of these methods with respect to the problem. Seven of the twelve functions are unchanged by a permutation
 of their variables, which favours a surrogate whose hyperparameters are shared by
 all the variables. The performance of combinatorial Bayesian
 optimization methods was shown to depend on the structure of the optimum in
@@ -814,6 +842,14 @@ twenty, and worse on none. It also has the best mean rank and reaches the optimu
 most often, in $189$ and $152$ runs of $240$. It reaches the optimum of the
 Michalewicz and rotated Rastrigin functions in no run, like every other solver, and that of the rotated
 Styblinski--Tang function in four runs of twenty only in twenty dimensions.
+The minimization of the confidence bound by cuts and mixed-integer programming brings
+no measurable gain: with the second version of the method, it was compared with a descent
+over neighbouring boxes from the three best ones, for the same surrogate, on the twelve functions and twenty
+seeds. The final value was lower in $67$ runs and higher in $71$ in ten dimensions, and in $89$ and $107$
+in twenty, without a significant difference on any function. The results are therefore to be attributed to the
+surrogate and not to the solver used to minimize it. The separate contributions of the terms of
+the covariance, of the covers and of the final local optimization were not measured on independent
+functions.
 
 Fig.~\ref{fig:surrogate} illustrates a run in two dimensions. The $20$ first boxes
 are enough for the model to reproduce the general trend of the values, and the box
@@ -843,7 +879,7 @@ master: the surrogate is significantly better on three functions and worse on no
 dimensions, and better on four and worse on one, the shifted Ackley function, in
 twenty. RBFOpt was used with its default settings, whereas the
 surrogate was tuned on nine of the twelve functions. On the three
-functions which were not used for this purpose, the optimum is reached in $60$
+others, the optimum is reached in $60$
 and $56$ runs of $60$ by the surrogate and in $51$ and $43$ by RBFOpt. RBFOpt does not
 meet the criterion because it is worse than a random box of the trust region on
 the Styblinski--Tang and Michalewicz functions. The Gaussian process of SMT
@@ -1001,8 +1037,7 @@ solves the Rastrigin and Schwefel functions; on the Levy function, several estab
 methods reach the optimum from every starting point as well. No method reaches the optimum of
 the Michalewicz and rotated Rastrigin functions, and that of the rotated Styblinski--Tang function is reached in $15$
 runs in ten dimensions, against $19$ for the outer approximation with two
-intervals, and in four only in twenty. On the three functions which were not
-used to tune the surrogate, the optimum is reached in $60$ and $53$ runs of $60$, against
+intervals, and in four only in twenty. On the three functions whose original bounds were not used to tune the surrogate, the optimum is reached in $60$ and $53$ runs of $60$, against
 at most $27$ and $20$ for the established methods. The runs of box subdivision end
 before $2300$ evaluations in $108$ cases of $200$ in ten dimensions and $32$ in twenty.
 
@@ -1040,7 +1075,8 @@ Styblinski--Tang and Lunacek functions are unchanged.
   \end{tabular}
 \end{table}
 
-\paragraph{Shifted bounds.} The advantage is smaller with shifted bounds: the optimum is
+\paragraph{Shifted bounds.} Three of these four functions, all but the
+Styblinski--Tang one, were used to select the settings of the surrogate master, with other seeds. The advantage is smaller with shifted bounds: the optimum is
 reached in $61$ runs of $80$ in ten dimensions and $41$ in twenty, against $40$ and
 $20$ for the best established methods. With two intervals per variable, the outer
 approximation reaches it in $20$ and $32$ runs, i.e.\ more often than any established
@@ -1070,8 +1106,10 @@ subject to a volume fraction of $0.4$ (feasibility tolerance $10^{-6}$) on a
 mesh of $60\times 30$ elements, with adjoint sensitivities. The Python
 implementation of the GGP package (\code{short\_cantilever\_mna} preset) is
 used, with MMA \citep{svanberg1987,gemseomma} and the settings reproducing the
-reference MATLAB problem. Every method starts from the initial design of the
-preset and stops at $56\,000$ distinct designs evaluated. In the method, the
+reference MATLAB problem. MMA, the
+tunneling method and CMA-ES start from the initial design of the preset. In box
+subdivision, the first box is that containing this design, but its sub-problem starts at the centre
+of the box. The budget is $56\,000$ distinct designs. In the method, the
 position and the angle of every bar are subdivided, i.e.\ $n_c = 54$ subdivided
 variables, the other $54$ variables (lengths, thicknesses and densities)
 remaining continuous variables of every sub-problem; nine probes are proposed
@@ -1088,7 +1126,9 @@ $450$ iterations per sub-problem, a quarter of $1800$ as $10$ is a quarter of $4
 $1080$ designs, i.e.\ ten per variable, for a final MMA over the whole design
 space. Three controls are added: the same run with $1800$ iterations per
 sub-problem, and two runs in which the boxes are drawn at random within the trust
-region, with two seeds. The problem is also solved by MMA from the initial design,
+region, with two seeds. The final MMA over the whole
+design space is used in these runs only, and not with the outer approximation, the multistart and the
+tunneling method. The problem is also solved by MMA from the initial design,
 by a multistart of MMA from $63$ designs whose $54$ bar positions and angles
 are drawn uniformly at random while the $54$ bar sizes (lengths, thicknesses
 and densities) remain at the preset values, by the classic tunneling method
@@ -1116,8 +1156,7 @@ it does not use the adjoint sensitivities.
     budget. $^2$ Nine minima found by nine minimizations and $26$ tunneling
     searches; the first minimization stops slightly earlier ($C = 84.04$ after
     $689$ designs vs.\ $84.03$ after $761$ for standalone MMA) under the
-    tunneling harness's MMA stopping check. $^3$ $3112$ generations of $18$
-    designs; no restart of IPOP-CMA-ES occurs within the budget, so that both
+    tunneling harness's MMA stopping check. $^3$ $18$ designs per generation; no restart of IPOP-CMA-ES occurs within the budget, so that both
     runs coincide. For the runs with the surrogate and with random boxes, the final
     MMA over the whole design space is not counted among the local optimizations.}
   \label{tab:cantilever}
@@ -1178,7 +1217,10 @@ combinatorial search over the poses of a few bars rather than a global
 exploration of the $10^{54}$ boxes. The differences between the
 gradient-based global methods (ten-interval box subdivision, multistart and
 tunneling), at most $1.8\%$, rest on a single run of each method on one mesh, and the
-global optimum of this problem is unknown.
+global optimum of this problem is unknown. Rounding errors alone have an effect of a comparable
+order: when another build of the NumPy library is used, the designs differ from the twelfth digit, the master problem
+then selects other boxes, and the outer approximation with ten intervals ends at $82.37$
+instead of $82.07$.
 
 Sequentially, the run of the outer approximation with ten intervals took
 $5.7$~hours for the $56\,000$ analyses and its master problems, whose time was not
@@ -1273,7 +1315,9 @@ The method, the benchmark problems, the baselines and the scripts of every
 experiment are available in the open-source package \code{gemseo-box-subdivision}
 (version~2.0.0) \citep{boxsubdivision}, under the LGPL-3.0 licence. Its repository contains the
 raw results of the runs and the instructions to reproduce every table and
-figure of this article. The topology optimization problem is that of the GGP
+figure of this article. The runs of the cantilever are reproduced only with the versions of the
+libraries recorded in the repository, to which the sequence of the boxes is sensitive
+(Section~\ref{sec:cantilever}). The topology optimization problem is that of the GGP
 package \citep{ggpcode}.
 
 \bmhead{Use of generative AI}
@@ -1843,7 +1887,7 @@ Table~\ref{tab:settings}.
     multistart & GEMSEO \citep{gallard2018}, SLSQP & $50$ or $10$ starting points from a Latin hypercube design seeded by the starting point; $10\,000$ iterations in total, shared between the starts \\\addlinespace[2pt]
     CMA-ES & \citet{hansen2016} & from the starting point; initial standard deviation of a quarter of the range of the variables; no restart \\\addlinespace[2pt]
     IPOP-CMA-ES & as CMA-ES & restarts with a doubled population \citep{auger2005} \\\addlinespace[2pt]
-    DIRECT & SciPy \citep{virtanen2020} & locally biased variant; deterministic \\\addlinespace[2pt]
+    DIRECT & SciPy \citep{virtanen2020} & locally biased variant; tolerances set to zero in Section~\ref{sec:q3}, default ones in Appendix~\ref{app:methods}, with which it stops before $900$ evaluations on all functions but one in ten and twenty dimensions; deterministic \\\addlinespace[2pt]
     DIRECT, unbiased & SciPy & no local bias; tolerances set to zero so that the whole budget is spent, with an excess of up to $30\%$ between two checks \\\addlinespace[2pt]
     DIRMIN & trisection of DIRECT and SLSQP of SciPy & $\epsilon = 10^{-4}$ in the selection of the potentially optimal hyper-rectangles; a local search from the centre of each one newly selected, \code{maxiter = 100}, \code{ftol = 1e-8}; deterministic \\\addlinespace[2pt]
     DIRMIN, no centre & as DIRMIN & first local search from the starting point, none from the centre of the domain \\\addlinespace[2pt]
