@@ -323,9 +323,10 @@ which the result of a local optimizer depends on its initial design. Each
 component $x_j$ of the design vector is
 divided into $m_j$ contiguous intervals $[l_{j,k}, u_{j,k}]$, $k = 1, \dots, m_j$,
 and the Cartesian product of these intervals defines $\prod_j m_j$ boxes
-(Fig.~\ref{fig:subdivision}). It is not necessary to subdivide every component.
-A component with $m_j = 1$ is treated as a continuous variable of every
-sub-problem.
+(Fig.~\ref{fig:subdivision}). It is not necessary to subdivide every component:
+letting $n_c \le n$ denote the number of subdivided components ($m_j \ge 2$),
+any component with $m_j = 1$ is treated as a continuous variable of every
+sub-problem and does not enter the master problem.
 
 \begin{figure}[t]
   \centering
@@ -528,64 +529,88 @@ The second master solver does not linearize the value function. It learns the
 values of the boxes already solved by a Gaussian process \citep{jones1998} and
 selects the box which minimizes a lower confidence bound of this model.
 
-\paragraph{Model.} A box is described by the vector $z \in [-1, 1]^n$ of its
-interval indices, scaled so that the first interval of a variable is at $-1$ and
-the last one at $1$. Contrary to the one-hot encoding, this description retains
-the order of the intervals. The covariance of two boxes $z$ and $z'$ is
+\paragraph{Model.} A box is described by the vector $z \in [-1, 1]^{n_c}$ of the
+interval indices of its $n_c$ subdivided components ($m_j \ge 2$), scaled so that
+the first interval of each subdivided variable is at $-1$ and the last one at
+$1$. Contrary to the one-hot encoding, this description retains the order of the
+intervals. The covariance of two boxes $z$ and $z'$ is
 \begin{equation}\label{eq:kernel}
 \begin{aligned}
-  k(z, z') ={}& \sigma_1^2 \Bigl(1 + \frac1n\sum_{j} z_j z'_j\Bigr)
-    + \frac{\sigma_2^2}{n} \sum_{j} z_j^2 z_j'^2
-    + \frac{\sigma_3^2}{n} \sum_{j} M\Bigl(\frac{|z_j - z'_j|}{\ell_3}\Bigr) \\
-    &+ \sigma_4^2\, M\Bigl(\frac{\|z - z'\|}{\sqrt n\,\ell_4}\Bigr),
+  k(z, z') ={}& \sigma_1^2 \Bigl(1 + \frac{1}{n_c}\sum_{j=1}^{n_c} z_j z'_j\Bigr)
+    + \frac{\sigma_2^2}{n_c} \sum_{j=1}^{n_c} z_j^2 z_j'^2
+    + \frac{\sigma_3^2}{n_c} \sum_{j=1}^{n_c} M\Bigl(\frac{|z_j - z'_j|}{\ell_3}\Bigr) \\
+    &+ \sigma_4^2\, M\Bigl(\frac{\|z - z'\|}{\sqrt{n_c}\,\ell_4}\Bigr),
 \end{aligned}
 \end{equation}
 where $M(r) = (1 + \sqrt5\,r + \frac53 r^2)\,e^{-\sqrt5\,r}$ is the Mat\'ern-$5/2$
 correlation. The first two terms describe a linear and a quadratic trend, the
 third a sum of functions of one variable each, and the last the
 interactions between the variables. The four variances, the two lengths and the
-variance of a noise term, i.e.\ seven hyperparameters, are shared by all the
-variables, so that their number does not depend on the dimension. This choice is
-made because only a few dozen to a few hundred boxes are solved: one length per variable
-would give as many hyperparameters as variables. In return, the model
-cannot represent variables of very different influence. The hyperparameters
-maximize the likelihood, penalized by a Gaussian prior on their logarithms, and
-are updated by L-BFGS-B, limited to $15$ iterations from the previous values, each time new
-boxes have been solved. The values are standardized, and those which exceed the
+variance $\sigma_\varepsilon^2$ of a white-noise nugget term (plus a fixed
+diagonal jitter of $10^{-8}$), i.e.\ seven hyperparameters, are shared by all
+$n_c$ subdivided variables, so that their number does not depend on the
+dimension. This choice is made because only a few dozen to a few hundred boxes
+are solved: one length per variable would give as many hyperparameters as
+variables. In return, the model cannot represent variables of very different
+influence. The log-hyperparameters
+$\vartheta = (\log\sigma_1^2, \log\sigma_3^2, \log\sigma_4^2, \log\ell_3, \log\ell_4, \log\sigma_2^2, \log\sigma_\varepsilon^2)$
+maximize the log-marginal likelihood penalized by an independent Gaussian prior
+$\mathcal{N}(\vartheta_0, 3^2 I)$ centred at
+$\vartheta_0 = (-1, 0, -1, -0.5, -0.5, -1, -4)$, within box bounds $[-6, 6]$
+for the four signal log-variances, $[-2.5, 2]$ for the two log-lengths, and
+$[-9, 0]$ for $\log\sigma_\varepsilon^2$; they are updated by L-BFGS-B, limited
+to $15$ iterations from the previous values, each time new boxes have been
+solved. The observed box values are standardized, and those which exceed the
 median by more than twice the difference between the median and the minimum are
 first lowered to this limit, since very poor boxes carry little information on
 the location of the best one.
 
-\paragraph{Selection of the boxes.} Let $\mu(z)$ and $\sigma(z)$ denote the mean
-and the standard deviation of the prediction. The box selected by a probe minimizes
+\paragraph{Initial covers and selection of the boxes.} Before the first model
+fit, $c$ deterministic covers ($c = 2$ by default) of length
+$W = \max_j m_j$ are evaluated: for cover $r \in \{0, \dots, c-1\}$ and
+component $j \in \{1, \dots, n_c\}$, the fractional parts
+$\{k\sqrt{p_j}\bmod 1 : k = 1 + rW, \dots, (r+1)W\}$ (where $p_j$ is the
+$j$-th prime) are ranked along each column and cyclically shifted modulo $m_j$
+so that the first box of cover~$0$ coincides with the box of the starting point;
+duplicate boxes are removed. Let $\mu(z)$ and $\sigma(z)$ denote the mean and
+standard deviation of the Gaussian process prediction. The box selected by a
+probe minimizes
 \begin{equation}\label{eq:lcb}
   q_\kappa(z) = \mu(z) - \kappa\,\sigma(z)
 \end{equation}
-over the boxes not yet solved. The weight $\kappa$ takes the values $0$, $1$, $2$ and
-$3$ for the four probes of an iteration, and the value $3$ for any further
-probe, from the exploitation of the model to the exploration of the
-subdivision. The probes are processed one after the other, a box selected by a
-previous probe being given its predicted value until it is solved, as in the
-``kriging believer'' strategy \citep{ginsbourger2010}. No trust region is used. The selection is
+over the boxes not yet solved. For $p = 4$ probes per iteration, the weight
+$\kappa$ takes the values $0$, $1$, $2$ and $3$, from exploitation of the model
+to exploration of the subdivision. In the benchmark driver used in
+Section~\ref{sec:cantilever}, any further probe beyond the fourth ($p > 4$) is
+capped at $\kappa = 3$, whereas the released package spreads $\kappa$ uniformly
+from $0$ to $3$ across all $p$ probes (both coincide at $p = 4$). The probes
+are processed one after the other, a box selected by a previous probe being
+given its predicted value until it is solved, as in the ``kriging believer''
+strategy \citep{ginsbourger2010}. No trust region is used. The selection is
 illustrated in Fig.~\ref{fig:surrogate}.
 
 \paragraph{Minimization by cuts.} Problem~\eqref{eq:lcb} is itself an integer
 problem over the $\prod_j m_j$ boxes, but its evaluation is inexpensive. It is
-solved by the principle of Section~\ref{sec:oa}, applied to $q_\kappa$ instead of $v$. At
-a box $\bar z$, the slope of the cut with respect to the interval $k$ of the
-variable $j$ is the variation of $q_\kappa$ when this variable alone is moved to this
-interval,
+solved by the principle of Section~\ref{sec:oa}, applied to the standardized
+bound $\tilde q_\kappa(z) = (q_\kappa(z) - \bar y)/s_y$ (where $\bar y$ and
+$s_y$ are the mean and standard deviation of the capped observed box values)
+instead of $v$. At a box $\bar z$, the slope of the cut with respect to the
+interval $k$ of the variable $j$ is the variation of $\tilde q_\kappa$ when
+this variable alone is moved to this interval,
 \begin{equation}\label{eq:surrogate-slope}
-  s_{j,k} = q_\kappa\bigl(\bar z + (z_{j,k} - \bar z_j)\,e_j\bigr) - q_\kappa(\bar z),
+  s_{j,k} = \tilde q_\kappa\bigl(\bar z + (z_{j,k} - \bar z_j)\,e_j\bigr) - \tilde q_\kappa(\bar z),
 \end{equation}
 where $z_{j,k}$ is the scaled index of the interval $k$ and $e_j$ the $j$-th unit
-vector. Before correction, the cut is thus equal to $q_\kappa$ at $\bar z$ and at every box which
+vector. Before correction, the cut is thus equal to $\tilde q_\kappa$ at $\bar z$ and at every box which
 differs from it by one variable. It is then lowered in
 proportion to the number of modified variables, by the smallest coefficient for
-which it does not exceed the values of $q_\kappa$ already computed. The first cuts are
+which it does not exceed the values of $\tilde q_\kappa$ already computed. The first cuts are
 built at the three best boxes solved. At each of at most five iterations, a
-mixed-integer linear program over the cuts, with a no-good constraint per box
-already solved or selected, gives a new box, at which a cut is added; it is solved by HiGHS
+mixed-integer linear program over the cuts (with epigraph variable bounded in
+$[-10^4, 10^4]$ and one no-good constraint per box already solved or selected
+by earlier probes) gives a new box; if this box has already been visited inside
+the inner loop (no additional inner no-good cut is added), the loop terminates
+early, otherwise a new cut is added there. Each program is solved by HiGHS
 \citep{huangfu2018}, with at most $50$ nodes and a relative gap of $2\%$. The
 box retained is the best one among all those at which $q_\kappa$ has been computed,
 including the neighbours used in Eq.~\eqref{eq:surrogate-slope}. This procedure
@@ -594,10 +619,13 @@ surrogate is related to the works of \citet{papalexopoulos2022} and
 \citet{xie2025}, in which the surrogate itself is encoded in the program,
 whereas only values of $q_\kappa$ are used here.
 
-The master problem contains no random number. When several boxes are equivalent for the
-mixed-integer program, the box returned depends however on the order of its constraints. The post-optimal
-sensitivity~\eqref{eq:slope-normalized} is not used by the surrogate. The cost of
-the model grows with the cube of the number of boxes solved.
+The master problem contains no random number. When several boxes are equivalent
+for the mixed-integer program, the box returned can depend on the order of its
+no-good constraints; the released package sorts these constraints
+deterministically (see Section~\ref{sec:q3} for a historical unsorted-set
+discrepancy in the benchmark driver). The post-optimal
+sensitivity~\eqref{eq:slope-normalized} is not used by the surrogate. The cost
+of the model grows with the cube of the number of boxes solved.
 
 \subsection{Density of the subdivision}\label{sec:density}
 
@@ -622,6 +650,12 @@ variables), and by MMA
 started at the centre of its box, i.e.\ at $\xi = 1/2$, so that the result does not
 depend on the order in which the boxes are solved. The incumbent is the feasible
 box of smallest value, ties being resolved in favour of the box solved first.
+For the surrogate master, the package disables stall and repeated-value
+stopping by default and sorts no-good constraints deterministically; the
+reserved final unbounded local optimization (L-BFGS-B on the analytic
+benchmarks, MMA on the cantilever) is launched by the benchmark driver from the
+best design returned by the box-subdivision scenario rather than inside the
+scenario itself.
 
 %% ---------------------------------------------------------------------------
 \section{Experimental setup}\label{sec:protocol}
@@ -654,19 +688,25 @@ functions are therefore also solved with shifted bounds.
 The difficulty of each problem for a local solver is measured by a single SLSQP
 run from each starting point, with the budget of the other methods. A problem is
 called \emph{locally easy} in a given dimension when this run reaches the global
-minimum from at least half of the starting points.
+minimum from at least half of the starting points; in ten and twenty dimensions
+at $2500$ evaluations, only the twenty-dimensional Griewank ($15/20$) and Levy
+($13/20$) functions are locally easy (Table~\ref{tab:global-20}).
 
 \paragraph{Budget and common settings.} Every method is given a budget of
 $2500$ equivalent evaluations in ten and twenty dimensions, a gradient counting
 as one evaluation, as with an adjoint method. For every master solver, the
 sub-problems are solved by at most $10$ iterations of SLSQP from the centre of
 the box, the first boxes are the same, and $10n$ evaluations are kept for a final
-local optimization by L-BFGS-B over the whole design space, from the best point
-found. The first boxes form two covers of the subdivision, i.e.\ two sets of
-boxes in each of which every interval of every variable is visited once: $20$
-boxes with ten intervals per variable. The methods thus differ in the choice of the following boxes. RBFOpt needs one more
-first box in twenty dimensions, and some runs of the outer approximation end before the
-budget is spent (Table~\ref{tab:corrections}).
+local optimization by L-BFGS-B (\code{ftol = 1e-15}, \code{gtol = 1e-10}) over
+the whole design space, from the best point found. The first boxes form two
+deterministic Kronecker covers of the subdivision (Section~\ref{sec:surrogate}),
+i.e.\ two sets of boxes in each of which every interval of every variable is
+visited once: $20$ boxes with ten intervals per variable. The methods thus
+differ in the choice of the following boxes. RBFOpt needs one more first box in
+twenty dimensions because its radial basis function interpolation requires at
+least $n + 1 = 21$ initial points (whereas two ten-interval covers yield $20$),
+and some runs of the outer approximation end before the budget is spent
+(Table~\ref{tab:corrections}).
 
 \paragraph{Comparison of the master solvers (Q1).} Eight master solvers are compared: outer approximation (Section~\ref{sec:oa}), the surrogate master,
 RBFOpt \citep{costa2018}, NOMAD \citep{audet2022}, an implementation of mesh
@@ -704,7 +744,7 @@ global optimization methods on the ten functions, and on four of them with
 shifted bounds, from the same twenty starting points. In this comparison, the runs of
 the method may stop before the budget is spent, on the stall and on repeated values
 (Appendix~\ref{sec:stopping}), whereas these criteria are ignored in the two previous
-ones. The numbers of runs reaching the optimum may therefore differ from those of
+ones (and disabled by default in the released package). The numbers of runs reaching the optimum may therefore differ from those of
 the comparison of the master solvers, whose seeds are also different. The methods are a multistart of SLSQP, CMA-ES
 \citep{hansen2001,hansen2016} and its variant with restarts IPOP-CMA-ES
 \citep{auger2005}, DIRECT \citep{jones1993}, with and without local bias, DIRMIN
@@ -727,7 +767,10 @@ function by the two-sided Wilcoxon signed-rank test, differences below $10^{-6}$
 being counted as ties, with the $p$-values corrected by the Holm procedure
 \citep{holm1979} over the functions of a dimension for each pair of methods, and over all the
 functions and methods of a dimension in the comparison with the global optimization
-methods, at the level of $5\%$. The
+methods, at the level of $5\%$. On twenty-dimensional Michalewicz, the single
+aborted MLSL run (seed~$1616$) is counted as a failure in success counts and
+receives zero area in data profiles, and is excluded from the paired Wilcoxon
+test on that function (leaving $19$ pairs). The
 number of functions on which a method is significantly better and worse, the
 number of runs reaching the optimum and the mean rank are reported. The speed of the global
 optimization methods is measured by data profiles \citep{more2009}, i.e.\ by the fraction of
@@ -771,7 +814,10 @@ question Q3 is therefore not independent of the development of the method, contr
 to that of question Q1, whose seeds are new.
 
 \paragraph{Limitations of the protocol.} The settings of the surrogate master were
-selected on nine of the twelve functions, with other seeds, whereas the other
+selected on nine of the twelve functions of Q1 (Styblinski--Tang, Schwefel,
+Levy, Lunacek, Michalewicz, rotated Rastrigin, rotated Styblinski--Tang, shifted
+Rastrigin and shifted Ackley, plus shifted Griewank from the Q3 shifted set),
+with other seeds, whereas the other
 solvers have their default settings; the results on the three other functions
 (Ackley, Griewank and Rastrigin, with their original bounds) are therefore also
 given separately. These functions are not a fully independent test, since their versions
@@ -856,7 +902,12 @@ no measurable gain: with the second version of the method, it was compared with 
 over neighbouring boxes from the three best ones, for the same surrogate, on the twelve functions and twenty
 seeds. The final value was lower in $67$ runs and higher in $71$ in ten dimensions, and in $89$ and $107$
 in twenty, without a significant difference on any function. The results are therefore to be attributed to the
-surrogate and not to the solver used to minimize it. The separate contributions of the terms of
+surrogate and not to the solver used to minimize it. Cut-based MILP
+minimization is retained in the framework because it reuses the outer-approximation
+machinery of Section~\ref{sec:oa} and naturally accommodates linear or no-good
+master constraints, whereas coordinate descent is a simpler, faster and
+order-independent alternative when no additional master constraints are imposed.
+The separate contributions of the terms of
 the covariance, of the covers and of the final local optimization were not measured on independent
 functions.
 
@@ -979,7 +1030,10 @@ RBFOpt, which selects among the same boxes with its default settings, is also be
 than BOwLS on seven or eight functions, and worse on three, in both dimensions.
 Since the local searches of BOwLS are run to convergence, about $55$ of them are
 performed within the budget, against about $145$ boxes for RBFOpt: the comparison bears on
-the two methods as a whole and not on the bounds of the local searches alone.
+the two methods as a whole and not on the bounds of the local searches alone,
+reflecting a trade-off between converging each basin search and sampling nearly
+three times as many bounded basins while delegating final convergence to the
+reserved final L-BFGS-B polish.
 
 \paragraph{Number of intervals.} Ten intervals per variable are favourable to the surrogate master:
 it reaches the optimum less often with $7$ and with $13$ intervals, in both
@@ -1047,7 +1101,11 @@ solves the Rastrigin and Schwefel functions; on the Levy function, several estab
 methods reach the optimum from every starting point as well. With this number of intervals, no method reaches the optimum of the Michalewicz and rotated Rastrigin functions, and that of the rotated Styblinski--Tang function is reached in $15$
 runs in ten dimensions, against $19$ for the outer approximation with two
 intervals, and in four only in twenty. On the three functions whose original bounds were not used to tune the surrogate, the optimum is reached in $60$ and $53$ runs of $60$, against
-at most $27$ and $20$ for the established methods. The runs of box subdivision with ten intervals end before $2300$ evaluations in $108$ cases of $200$ in ten dimensions and $32$ in twenty.
+at most $27$ and $20$ for the established methods. Because the stall and
+repeated-value stopping criteria remained active in Q3, the runs of box
+subdivision with ten intervals end before $2300$ evaluations in $108$ cases of
+$200$ in ten dimensions and $32$ in twenty ($11$ and $5$ of these early stops,
+respectively, occurred before reaching the global optimum).
 
 \paragraph{Domain centre.} DIRMIN starts its first local search at the centre of
 the domain. With the original bounds, this search alone reaches the global minimum of the
@@ -1062,14 +1120,14 @@ point instead of the centre, DIRMIN reaches the optimum of the Ackley
 function in ten dimensions in no run instead of twenty, whereas its results on the
 Styblinski--Tang and Lunacek functions are unchanged.
 
-\begin{table}[t]
+\begin{table}[tp]
   \centering
   \caption{Global optimization methods on the four functions with shifted bounds:
     number of runs out of twenty reaching the optimum, total out of $80$, and
     number of functions on which box subdivision with the surrogate master and ten intervals is
     significantly better/worse than the method.}
   \label{tab:global-shifted}
-  \small\setlength{\tabcolsep}{4pt}
+  \scriptsize\setlength{\tabcolsep}{4pt}
   \begin{tabular}{lrrrrrr}
     \toprule
     method & Ras. & Ack. & Grie. & S--T & total & better/worse \\
@@ -1089,16 +1147,21 @@ reached in $61$ runs of $80$ in ten dimensions and $41$ in twenty with ten inter
 approximation reaches it in $20$ and $32$ runs, i.e.\ more often than any established
 method in twenty dimensions; it is then ahead of the surrogate master on the
 Griewank and Styblinski--Tang functions, but not significantly. Box subdivision is significantly worse
-on the Griewank function in ten dimensions than DIRMIN, CMA-ES, MLSL and the
-multistart with $50$ starts, and on the Ackley function in twenty than CMA-ES, DIRECT and TuRBO-1, whose median
-final distances to the optimum are $0.007$, $1.4$ and $4.8$, against $12.1$.
+on the Griewank function in ten dimensions than DIRMIN (with and without the
+centre), CMA-ES (with and without restarts), MLSL and the
+multistart with $50$ starts, and on the Ackley function in twenty than CMA-ES
+(with and without restarts), DIRECT and TuRBO-1, whose median
+final distances to the optimum are $0.007$ ($0.008$ for IPOP-CMA-ES), $1.4$ and $4.8$, against $12.1$.
 
 \begin{table}[t]
   \centering
   \caption{Influence of the number of intervals per variable on the comparison with the
     global optimization methods: number of functions on which box subdivision with
     the surrogate master is significantly better/worse than each method, out of ten with the
-    original bounds and four with the shifted ones.}
+    original bounds and four with the shifted ones. GEKPLS-EGO, evaluated only in
+    ten dimensions at a reduced budget of $200$ evaluations (where box subdivision
+    is better on all $10/0$ original and $4/0$ shifted functions for all three
+    densities), is omitted.}
   \label{tab:global-intervals}
   \scriptsize\setlength{\tabcolsep}{2.5pt}
   \begin{tabular}{lrrrrrrrrrrrr}
@@ -1145,12 +1208,14 @@ its optimum is reached by all the runs with ten intervals and by none with $7$.
     comparison of box subdivision with the surrogate master with each method, with $7$/ten/$13$ intervals: larger
     area ($+$), smaller area ($-$), or $95\%$ interval of the difference containing zero ($0$).}
   \label{tab:areas}
-  \footnotesize\setlength{\tabcolsep}{4pt}
+  \footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{lrrrrrrrr}
     \toprule
     & \multicolumn{4}{c}{original bounds} & \multicolumn{4}{c}{shifted bounds} \\
     \cmidrule(lr){2-5}\cmidrule(lr){6-9}
-    method & \multicolumn{2}{c}{$n = 10$} & \multicolumn{2}{c}{$n = 20$} & \multicolumn{2}{c}{$n = 10$} & \multicolumn{2}{c}{$n = 20$} \\
+    & \multicolumn{2}{c}{$n = 10$} & \multicolumn{2}{c}{$n = 20$} & \multicolumn{2}{c}{$n = 10$} & \multicolumn{2}{c}{$n = 20$} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    method & area & 7/10/13 & area & 7/10/13 & area & 7/10/13 & area & 7/10/13 \\
     \midrule
     \tabinput{tables/areas}
     \bottomrule
@@ -1164,14 +1229,14 @@ ten intervals and the original bounds, its profile remains above that of DIRMIN 
 and $1536$ in twenty. A part of its final value is due to the final local optimization, which takes the
 last $10n$ evaluations. The area under the profile of DIRMIN is therefore larger, by $0.02$ to $0.21$, in all
 cases but one, i.e.\ $7$ intervals in twenty dimensions with shifted bounds (Table~\ref{tab:areas}). With ten
-intervals and the original bounds, the area of the surrogate master is significantly larger than those of all the
-other methods, but for the variant of DIRMIN without the centre in twenty dimensions. With the
+intervals and the original bounds, the area of the surrogate master is significantly larger than those of all
+methods other than DIRMIN, except for the variant of DIRMIN without the centre in twenty dimensions. With the
 targets which depend on no method, the area is larger than that of
 DIRMIN with ten intervals in ten dimensions ($0.57$ against $0.53$), and with $7$ and ten intervals in both dimensions with the shifted
 bounds, whereas DIRMIN remains ahead in twenty dimensions with the original
 bounds ($0.48$ against $0.39$ with ten intervals). The comparison of the speeds of these two methods thus depends on the targets. The profiles are drawn from a second
-execution of the runs of the surrogate master, in which the history was recorded: the order of equivalent boxes was not fixed,
-and $24$ of the $1680$ final values differ from those of the first execution, on which
+execution of the runs of the surrogate master, in which the history was recorded: because the benchmark driver iterated over an unsorted set of excluded boxes (fixed by deterministic sorting in the released package),
+$24$ of the $1680$ final values differ from those of the first execution, on which
 Tables~\ref{tab:global-10} to~\ref{tab:global-intervals} are based. The optimum is reached in two more runs, with
 $7$ and $13$ intervals in twenty dimensions.
 
@@ -1220,12 +1285,20 @@ sub-problem, and two runs in which the boxes are drawn at random within the trus
 region, with two seeds. Finally, the surrogate master and the random choice are compared over five
 repetitions. Since the initial design is imposed and the first boxes contain no random number, the
 order of the intervals in the two covers is drawn at random for these runs, the first box being kept;
-the runs of a repetition start from the same $20$ boxes. These runs thus compare two ways of choosing the
-following boxes, and are not repetitions of the method itself. The comparison, by the exact two-sided Mann--Whitney test at the level of $5\%$, was
-fixed before the runs. These runs have nine probes per iteration, hence $12$ iterations, six of the nine probes having the
-largest weight of the standard deviation, whereas the surrogate master has four probes on the analytic problems. The runs with the surrogate master are therefore repeated
-with four probes, hence $27$ iterations, from the same first boxes and with the same budget. This change was decided after the
-results with nine probes were known, and the random runs are not repeated: they keep nine probes, which favours the surrogate master with four. The final MMA over the whole
+the runs of a repetition start from the same $20$ boxes. These runs thus
+compare two ways of choosing the following boxes, and are not repetitions of the
+method itself (an analytic check on seven functions with four seeds confirmed
+that replacing the deterministic Kronecker covers by random covers has no
+significant effect: $p = 0.16$ in ten dimensions and $p = 0.38$ in twenty).
+Because the runs of each repetition share the same initial boxes, they are
+evaluated as paired observations by an exact two-sided Wilcoxon signed-rank test
+(note that with $N = 5$ pairs the minimum attainable $p$-value is $0.0625$, so
+this five-repetition study is underpowered for significance at $5\%$, and
+retaining nine probes per iteration also reduces the number of surrogate updates
+from $\sim 27$ to $12$). The runs with the surrogate master are therefore
+repeated with four probes per iteration, as on the analytic problems, from the same first boxes and with the same
+budget. This change was decided after the results with nine probes were known, and the
+random runs are not repeated: they keep nine probes, which favours the surrogate master with four. The final MMA over the whole
 design space is used in these runs only, and not with the outer approximation, the multistart and the
 tunneling method. The problem is also solved by MMA from the initial design,
 by a multistart of MMA from $63$ designs whose $54$ bar positions and angles
@@ -1293,25 +1366,47 @@ it does not use the adjoint sensitivities.
 \end{figure}
 MMA from the initial design terminates at $C = 84.03$
 (Table~\ref{tab:cantilever}, Fig.~\ref{fig:cantilever}). The surrogate master
-obtains the lowest compliance of Table~\ref{tab:cantilever}, $C = 81.43$, of which the final MMA brings the decrease from
-$82.01$. This difference cannot be attributed to the choice of the boxes: with
+obtains the lowest compliance of Table~\ref{tab:cantilever}, $C = 81.43$, of
+which the final unbounded MMA polish brings the decrease from $82.01$; prior to
+that polish, the surrogate master ($82.01$) is virtually tied with ten-interval
+outer approximation ($82.07$), which did not receive a final unbounded MMA
+polish. This difference cannot be attributed to the choice of the boxes: with
 one run per setting, the compliance is $82.13$ when the sub-problems are given
 $1800$ iterations, and $82.36$ and $81.97$ when the boxes are drawn at random,
 so that the results of the two random runs lie on either side of that of the
-second surrogate run. Over the five repetitions with random covers, the
-compliance is between $82.00$ and $82.75$ with the surrogate master, with a median of $82.35$, and between $81.76$ and $82.23$
-with random boxes, with a median of $81.94$ (Table~\ref{tab:repetitions}). The difference is significant
-($p = 0.032$) and in favour of the random boxes, although it amounts to $0.5\%$ of the medians only. With four probes, the median
-of the surrogate master is $82.11$, and the difference is significant neither with the random boxes ($p = 0.42$) nor with the
-surrogate master with nine probes ($p = 0.22$). With the first boxes of the method, four probes give $82.40$, against $81.43$ with nine. On this problem, the surrogate master
-thus does not select better boxes than a random choice within the trust region. The cause is not established. The
-surrogate master has no trust region: after the first $20$ boxes, the median number of poses by which a box differs from the closest
-box solved before is between $1$ and $14$ with nine probes and between $1$ and $4$ with four, depending on the repetition, against $1$ in the five random runs. A trust region was therefore tried
-afterwards on seven analytic functions in ten and twenty dimensions, with four new seeds. None of its three
-versions, i.e.\ at most two variables changed, at most a quarter of them, or the first version for every other probe, has a better mean rank than the
-method without it ($2.77$, $2.46$ and $2.50$, against $2.28$), which was therefore kept. In these runs, the surrogate master has a lower final value than a random
-choice with the same first boxes and the same final local optimization in $39$ cases of $56$ and a higher one in $7$. These
-functions do not reproduce the behaviour observed with the $54$ poses.
+second surrogate run. Over the five paired repetitions with random covers, the
+compliance is between $82.00$ and $82.75$ with the surrogate master, with a
+median of $82.35$, and between $81.76$ and $82.23$ with random boxes in the
+trust region, with a median of $81.94$ (Table~\ref{tab:repetitions}). Random
+boxes achieve lower compliance in four of the five pairs (the surrogate master
+wins repetition~$3$), by $0.5\%$ of the medians, but this difference is not
+statistically significant under an exact two-sided paired Wilcoxon signed-rank
+test (or exact paired permutation test: $p = 0.1875$; note that with $N = 5$
+pairs, the smallest attainable two-sided $p$-value is $2/2^5 = 0.0625$, whereas
+treating the paired runs as independent via Mann--Whitney would be invalid).
+Even without statistical significance, the surrogate master offers no advantage
+over a local random choice in these runs. Two structural factors are confounded
+in the runs with nine probes: first, the surrogate master has no trust region, and second, inheriting
+nine probes per iteration from the outer-approximation setup left only $12$
+surrogate updates across the $56\,000$-design budget and assigned maximal
+exploration ($\kappa = 3$) to six of the nine probes per iteration under the
+benchmark's weight cap (Section~\ref{sec:surrogate}). Accordingly, after the
+first $20$ boxes, the median number of pose variables by which a box differs
+from the closest box solved before is between $1$ and $14$ depending on the
+repetition ($8$, $14$, $1$, $6$ and $11$), against $1$ in all five random runs.
+With four probes, hence $27$ iterations, this number is between $1$ and $4$ and the median compliance of the surrogate master decreases to
+$82.11$. The surrogate master is then better than the random boxes in two of the five pairs, without significant difference
+($p = 0.63$), nor with nine probes ($p = 0.19$). With the first boxes of the method, a single run with four probes gives $82.40$, against
+$81.43$ with nine. The number of probes thus does not explain alone the absence of advantage over the random choice.
+A trust region was therefore tried afterwards on seven analytic functions in ten
+and twenty dimensions, with four new seeds. None of its three versions, i.e.\ at
+most two variables changed, at most a quarter of them, or the first version for
+every other probe, has a better mean rank than the method without it ($2.77$,
+$2.46$ and $2.50$, against $2.28$), which was therefore kept. In these runs, the
+surrogate master has a lower final value than a random choice with the same
+first boxes and the same final local optimization in $39$ cases of $56$ and a
+higher one in $7$. These analytic functions do not reproduce the behaviour
+observed with the $54$ pose variables.
 
 \begin{table}[t]
   \centering
@@ -1393,14 +1488,22 @@ of intervals, and by none of the established methods. These methods are preferab
 when a global trend can be followed or when many local searches suffice. The surrogate master is slow at first:
 with ten intervals, DIRMIN reaches more targets during the first $900$ to $1500$ evaluations, and the area under its data profile is larger
 in most cases. The Michalewicz
-function is solved by no method, and the rotated Rastrigin function in two runs only.
+function is solved by no method, and the rotated Rastrigin function in two runs
+only (with $13$ intervals in ten dimensions).
 
-On the topology optimization problem, the lowest compliance was obtained by a run of the surrogate master,
-$3.1\%$ below that of MMA from the initial design. This single run is not representative: over five repetitions with
-random first boxes, random boxes of the trust region give a significantly lower compliance than the surrogate master with nine probes,
-with medians of $81.94$ and $82.35$, and the difference is not significant with four probes, with a median of $82.11$. The advantage of the surrogate master on the analytic problems is
-therefore not transferred to this problem. Multistart gives a compliance of $82.38$ in a single run, so that no advantage of the subdivision
-can be claimed either.
+On the topology optimization problem, the lowest compliance was obtained by a
+run of the surrogate master, $3.1\%$ below that of MMA from the initial design
+(with a final unbounded MMA polish; pre-polish, it matches outer approximation).
+This single run is not representative: over five paired repetitions with random
+first boxes and nine probes per iteration, random boxes of the trust region give
+lower compliance in four of five pairs (medians $81.94$ vs.\ $82.35$, a $0.5\%$
+difference), which is not statistically significant under an exact paired
+Wilcoxon signed-rank test ($p = 0.1875$; the five-pair design has minimum
+attainable two-sided $p = 0.0625$) and is confounded by the nine-probe weight
+schedule. With four probes, the median of the surrogate master is $82.11$ and the difference is not
+significant either ($p = 0.63$). No advantage of the surrogate master over a local random choice is
+therefore established on this problem; multistart also gives $82.38$ in a single
+run, so that no advantage of the subdivision can be claimed either.
 
 \paragraph{Limitations.} (i) The settings of the surrogate master were selected on nine
 of the twelve analytic functions, whereas the other solvers have their default
@@ -1412,14 +1515,15 @@ starting points were used to develop the method and to compare it with these met
 for the configurations used. (iv) The cost of the master problem is not counted
 in the budget. A run takes about half a minute in ten and twenty dimensions, but
 the cost of the Gaussian process grows with the cube of the number of boxes: in one
-hundred dimensions, on two functions with one seed, $5000$ evaluations take $18$~minutes
+hundred dimensions, on two functions (Ackley and Rastrigin) with ten intervals
+per variable ($1000$ binary variables) and one seed, $5000$ evaluations take $18$~minutes
 and $10\,000$ between $74$ and $88$, more than $98\%$ of which are spent in the
 master problem. The outer approximation takes about twice as long. These
 durations are acceptable for expensive simulations only, and the quality of the
 selection was not assessed in this dimension. (v) The analytic problems are bound
 constrained, and the surrogate master assumes that every box contains a feasible
 design. Problems in which this is not the case were not considered. (vi) A single topology optimization problem was
-considered, on a single mesh; only the choice of the boxes was repeated, and the other methods were run once.
+considered, on a single mesh; only the choice of the boxes was repeated (with nine probes per iteration, and with four for the surrogate master), and the other methods were run once.
 
 \paragraph{Future work.} The extension to constrained problems requires a value
 for the boxes without a feasible design, for instance through a model of the
@@ -1861,13 +1965,16 @@ known initial design even when $\sum_j (m_j - 1) > N_{\text{sub}}$
 \subsection{Initial boxes and solvers}\label{sec:oa-init}
 
 In the comparisons of Section~\ref{sec:q1}, the first boxes are the covers of
-Section~\ref{sec:protocol}. In the results of Appendix~\ref{app:oa}, one box per probe is
+Section~\ref{sec:protocol}. In the results of
+Appendices~\ref{app:oa}--\ref{app:ablations} and for the two-interval OA
+baseline of Section~\ref{sec:q3}, one box per probe is
 drawn from a Latin hypercube design \citep{mckay1979} over the interval indices, optimized by
 simulated annealing for the centred $L^2$ discrepancy \citep{hickernell1998}, as
 implemented in OpenTURNS \citep{baudin2017}, the box of the starting point replacing one of
 them. The design is drawn with the seed of the starting point, so that the
 twenty runs of a problem start from twenty designs. The sub-problems are solved by
-SLSQP with at most $40$ iterations in Appendix~\ref{app:oa}, instead of $10$ in
+SLSQP with at most $40$ iterations in Appendices~\ref{app:oa}--\ref{app:ablations}
+and for the two-interval OA baseline of Section~\ref{sec:q3}, instead of $10$ in
 Section~\ref{sec:q1}. The master problems are solved by CBC
 \citep{forrest2024} through OR-Tools \citep{perron2024}, without time limit,
 or, in the diameter-scheduled high-dimensional configuration
@@ -1883,10 +1990,12 @@ The repair, the trust region and the stopping criteria of
 Appendices~\ref{sec:convexification} to~\ref{sec:stopping} make the method a
 heuristic. Without them, and with a convexification constant at the upper end
 of its useful range (Appendix~\ref{sec:convexification}), the method converges
-to the global optimum by exhausting the boxes. Let $R$ bound the range of $f$ over the design space, and
+to the global optimum by exhausting the boxes. Since $f \in C^1([L, U])$
+(Section~\ref{sec:method}), let $R < \infty$ bound the range of $f$ over the
+design space, and
 \begin{equation*}
   S = \max_j\ \sup_{x \in [L, U]} \Bigl|\frac{\partial f}{\partial x_j}(x)\Bigr|
-      \,(U_j - L_j),
+      \,(U_j - L_j) < \infty,
 \end{equation*}
 which bounds, by Eq.~\eqref{eq:slope-normalized} without constraints, the
 magnitude of the slope difference $|s^{(i)}_{j,k'} - s^{(i)}_{j,k}|$ between
@@ -1902,11 +2011,12 @@ bound).
   already solved being excluded by no-good constraints. Assume that
   \begin{enumerate}
     \item $\gamma \ge \frac{n_c}{2}(R + S)$;
-    \item $f$ is twice continuously differentiable in a neighbourhood of its
-      global minimizer $x^\ast$ and its Hessian is positive definite at
-      $x^\ast$, so that $f$ is strictly convex in a ball centred on $x^\ast$;
+    \item $f$ is twice continuously differentiable in a neighbourhood of a
+      global minimizer $x^\ast \in [L, U]$ and its Hessian is positive definite
+      at $x^\ast$, so that $f$ is strictly convex on $B(x^\ast, r) \cap [L, U]$
+      for some ball $B(x^\ast, r)$ centred on $x^\ast$;
     \item the subdivision is fine enough for every box containing $x^\ast$ to
-      lie in this ball;
+      lie in $B(x^\ast, r) \cap [L, U]$;
     \item the local optimizer returns the minimizer of a strictly convex
       function over a box, and a point of the box otherwise.
   \end{enumerate}
@@ -1927,13 +2037,15 @@ bound).
   $2d\gamma/n_c \ge d(R + S)$. Therefore
   $v(\alpha^{(i)}) + \tilde s^{(i)\top}(\alpha^{(l)} - \alpha^{(i)}) \le
   v(\alpha^{(i)}) - dR \le \min_x f$: every cut is valid at every box, and lies
-  below the incumbent value at every box not yet solved. The lower bound of the
-  master problem therefore stays below the incumbent value as long as a box
-  remains to be solved, and since solved boxes are excluded, every iteration
-  proposes unvisited boxes until the master problem is infeasible and all
-  $\prod_j m_j$ boxes have been solved. By assumptions~2 to~4, the sub-problem
-  of a box containing $x^\ast$ returns $f(x^\ast)$, and that of any other box a
-  value of $f$, hence a value larger than or equal to $f(x^\ast)$.
+  at or below $\min_x f \le \bar v \le \bar v + \epsilon$ (for any
+  $\epsilon \ge 0$ in Criterion~1 of Appendix~\ref{sec:stopping}) at every box
+  not yet solved. The lower bound $\eta^\ast$ of the master problem therefore
+  never triggers Criterion~1 as long as a box remains to be solved, and since
+  solved boxes are excluded, every iteration proposes unvisited boxes until the
+  master problem is infeasible and all $\prod_j m_j$ boxes have been solved. By
+  assumptions~2 to~4, the sub-problem of a box containing $x^\ast$ returns
+  $f(x^\ast)$, and that of any other box a value of $f$, hence a value larger
+  than or equal to $f(x^\ast)$.
 \end{proof}
 
 The guarantee is that of an enumeration: under assumption 1, every box not yet
@@ -2009,7 +2121,7 @@ The settings of the methods of Section~\ref{sec:q3}, and of efficient global
 optimization (EGO), which is run in two and five dimensions only, are given in
 Table~\ref{tab:settings}.
 
-\begin{table}[ht]
+\begin{table}[htp]
   \centering
   \caption{Implementation and settings of the global optimization methods. The budget is
     that of Section~\ref{sec:protocol} unless otherwise stated, and the settings which
@@ -2053,7 +2165,8 @@ surrogate master: the areas are not to be compared with those of Table~\ref{tab:
 
 \subsection{Selection of the boxes}\label{sec:oa-selection}
 
-\paragraph{Comparison with the enumeration.}\label{sec:enum} For the Rastrigin
+\subsubsection{Comparison with the enumeration}\label{sec:enum}
+For the Rastrigin
 function in two dimensions with $10\times 10$ boxes, the enumeration of the boxes,
 with the same sub-problems, reaches the optimum after $1267$ objective-function
 evaluations (Table~\ref{tab:enum}). The outer approximation reaches it from all twenty
@@ -2071,8 +2184,8 @@ box of the global minimizer is solved at the fifth iteration.
     value, range over the starting points of the number of boxes solved, median and range of
     the number of objective-function evaluations (excluding gradient calls,
     unlike the equivalent adjoint evaluations $f + \nabla f$ counted in
-    Tables~\ref{tab:ablation}--\ref{tab:scaled} and
-    Appendices~\ref{app:methods}--\ref{app:ablations}), and number of starting
+    Section~\ref{sec:results} and Appendices~\ref{app:oa}--\ref{app:ablations}),
+    and number of starting
     points from which the optimum is reached. The outer approximation uses the
     adaptive repair with a calibrated margin $\delta = 100$, four probes and a
     trust-region radius of two, without evaluation budget; the swept convexity
@@ -2105,7 +2218,8 @@ box of the global minimizer is solved at the fifth iteration.
     optimum being marked by a star.}
   \label{fig:solve}
 \end{figure}
-\paragraph{Ablations.}\label{sec:ablation} Three ablations replace the master
+\subsubsection{Ablations}\label{sec:ablation}
+Three ablations replace the master
 problem by a random choice among the boxes not yet solved within the trust
 region of each probe, or set the slopes of the cuts to zero, or replace them by
 random vectors of the same norm, the other settings being unchanged
@@ -2248,13 +2362,36 @@ unscaled functions, and from more when the margin is a hundredth of the range of
 the objective; it is not strictly invariant to the scale of the objective
 because of absolute stopping tolerances, which change its success in five
 dimensions from eight to fourteen starting points.
-\section{Results per method}\label{app:methods}
+\section{Per-method results, evaluation costs and run times}\label{app:methods}
 
-The number of starting points from which each method reaches the global minimum of the ten problems is given in Tables~\ref{tab:methods-5} to~\ref{tab:methods-20}, with $2500$ evaluations, EGO being given $500$ in five dimensions and GEKPLS-EGO $200$ equivalent adjoint evaluations in five and ten dimensions, and the area under the data profile of each method over the ten problems. The targets of the data profiles are generated from the original benchmark pool on each problem and dimension and kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are profiled. To isolate the domain-centre effect of DIRMIN (Section~\ref{sec:q3}), the tables also report a paired-start diagnostic variant (\emph{DIRMIN, no centre}) that runs its first local search from the paired random starting point and skips SLSQP at $(L+U)/2$. The median number of evaluations of the runs of each method is given in Tables~\ref{tab:costs-5} to~\ref{tab:costs-20}; a method stopping on its own criteria can use fewer evaluations than the budget, and CMA-ES completes its last generation, which can exceed the budget by up to $11$ evaluations. The median wall-clock time of the runs of each method is given in Table~\ref{tab:times}; the analytic functions take microseconds to evaluate, so that this time measures the cost of each method itself, mainly that of the master problems for the method. The aborted run is counted as a failure: MLSL on the Michalewicz function in $20$ dimensions from the starting point of seed $1616$.
+Tables~\ref{tab:methods-5} to~\ref{tab:methods-20} report the per-method
+benchmark pool for outer approximation (OA) and the established baselines in
+five, ten and twenty dimensions ($2500$ evaluations, with $500$ for EGO in five
+dimensions and $200$ equivalent adjoint evaluations for GEKPLS-EGO in five and
+ten dimensions), giving the number of starting points reaching the global
+minimum and the area under the data profile over the ten problems. Note that in
+this pool, \emph{DIRECT} uses SciPy's default stopping tolerances (and thus
+stops before $900$ evaluations in ten and twenty dimensions), whereas
+Section~\ref{sec:q3} sets its tolerances to zero (Table~\ref{tab:settings});
+likewise, the data-profile targets of Tables~\ref{tab:methods-5}
+to~\ref{tab:methods-20} are generated from the OA benchmark pool without the
+surrogate master and are kept fixed when DIRMIN, TuRBO-1 and GEKPLS-EGO are
+profiled. To isolate the domain-centre effect of DIRMIN (Section~\ref{sec:q3}),
+the tables also report the paired-start diagnostic variant
+(\emph{DIRMIN, no centre}). The median number of evaluations of each method is
+given in Tables~\ref{tab:costs-5} to~\ref{tab:costs-20}, including the
+ten-interval surrogate master from Section~\ref{sec:q3} in ten and twenty
+dimensions; a method stopping on its own criteria can use fewer evaluations than
+the budget, and CMA-ES completes its last generation (exceeding $2500$ by up to
+$11$ evaluations). The median wall-clock time per run is given in
+Table~\ref{tab:times}; the analytic functions take microseconds to evaluate, so
+this time measures algorithmic overhead (mainly the master problems for box
+subdivision). The aborted MLSL run on twenty-dimensional Michalewicz (seed
+$1616$) is counted as a failure.
 
 \begin{table}[ht]
   \centering
-  \caption{Results per method, $n = 5$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($500$ evaluations for EGO, $200$ for GEKPLS-EGO). ---: not applicable.}
+  \caption{Results per method, $n = 5$ (OA benchmark pool): number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($500$ evaluations for EGO, $200$ for GEKPLS-EGO). ---: not applicable.}
   \label{tab:methods-5}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -2262,8 +2399,8 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T & area \\
     \midrule
-    box subdivision, 10 per variable & 11 & 4 & 20 & 0 & 4 & 9 & 19 & 7 & 2 & 17 & 0.59 \\
-    box subdivision, 2 per variable & 0 & 0 & 19 & 0 & 10 & 0 & 20 & 16 & 0 & 20 & 0.58 \\
+    box subdivision (OA), 10 per var. & 11 & 4 & 20 & 0 & 4 & 9 & 19 & 7 & 2 & 17 & 0.59 \\
+    box subdivision (OA), 2 per var. & 0 & 0 & 19 & 0 & 10 & 0 & 20 & 16 & 0 & 20 & 0.58 \\
     multistart, 50 starts & 0 & 0 & 20 & 0 & 1 & 0 & 20 & 0 & 0 & 20 & 0.57 \\
     multistart, 10 starts & 0 & 0 & 8 & 0 & 0 & 0 & 20 & 0 & 0 & 20 & 0.49 \\
     CMA-ES & 0 & 19 & 8 & 0 & 1 & 0 & 20 & 0 & 0 & 17 & 0.56 \\
@@ -2292,8 +2429,8 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T \\
     \midrule
-    box subdivision, 10 per variable & 2500 & 2500 & 1620 & 2500 & 2500 & 2500 & 2393 & 2500 & 2500 & 1617 \\
-    box subdivision, 2 per variable & 748 & 876 & 603 & 1099 & 708 & 722 & 890 & 636 & 1023 & 576 \\
+    box subdivision (OA), 10 per var. & 2500 & 2500 & 1620 & 2500 & 2500 & 2500 & 2393 & 2500 & 2500 & 1617 \\
+    box subdivision (OA), 2 per var. & 748 & 876 & 603 & 1099 & 708 & 722 & 890 & 636 & 1023 & 576 \\
     multistart, 50 starts & 2500 & 2500 & 2326 & 2500 & 2500 & 1880 & 2500 & 2500 & 2500 & 2412 \\
     multistart, 10 starts & 586 & 739 & 462 & 650 & 606 & 360 & 784 & 578 & 607 & 486 \\
     CMA-ES & 1749 & 1921 & 1409 & 1681 & 1681 & 1521 & 1257 & 1705 & 1725 & 1381 \\
@@ -2313,7 +2450,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[ht]
   \centering
-  \caption{Results per method, $n = 10$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($200$ evaluations for GEKPLS-EGO). ---: not applicable.}
+  \caption{Results per method, $n = 10$ (OA benchmark pool; see Table~\ref{tab:global-10} for the surrogate master and zero-tolerance DIRECT): number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems ($200$ evaluations for GEKPLS-EGO). ---: not applicable.}
   \label{tab:methods-10}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -2321,8 +2458,8 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T & area \\
     \midrule
-    box subdivision, 10 per variable & 0 & 0 & 9 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.33 \\
-    box subdivision, 2 per variable & 0 & 0 & 20 & 0 & 0 & 0 & 18 & 14 & 0 & 19 & 0.54 \\
+    box subdivision (OA), 10 per var. & 0 & 0 & 9 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.33 \\
+    box subdivision (OA), 2 per var. & 0 & 0 & 20 & 0 & 0 & 0 & 18 & 14 & 0 & 19 & 0.54 \\
     multistart, 50 starts & 0 & 0 & 2 & 19 & 0 & 0 & 20 & 0 & 0 & 8 & 0.51 \\
     multistart, 10 starts & 0 & 0 & 0 & 18 & 0 & 0 & 20 & 0 & 0 & 3 & 0.47 \\
     CMA-ES & 0 & 20 & 1 & 7 & 0 & 0 & 20 & 0 & 0 & 9 & 0.49 \\
@@ -2342,7 +2479,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[ht]
   \centering
-  \caption{Results per method, $n = 10$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($200$ for GEKPLS-EGO).}
+  \caption{Results per method, $n = 10$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$ ($200$ for GEKPLS-EGO). $^\dagger$ Q3 runs of Section~\ref{sec:q3} ($10$ iterations per box plus $100$-evaluation final L-BFGS-B polish).}
   \label{tab:costs-10}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -2350,8 +2487,9 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T \\
     \midrule
-    box subdivision, 10 per variable & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
-    box subdivision, 2 per variable & 2500 & 1687 & 1596 & 2420 & 1846 & 2500 & 2460 & 1698 & 2182 & 2500 \\
+    box subdivision (surrogate), 10 per var.$^\dagger$ & 1805 & 2334 & 2092 & 2215 & 2016 & 2419 & 2414 & 1958 & 2420 & 2410 \\
+    box subdivision (OA), 10 per var. & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    box subdivision (OA), 2 per var. & 2500 & 1687 & 1596 & 2420 & 1846 & 2500 & 2460 & 1698 & 2182 & 2500 \\
     multistart, 50 starts & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     multistart, 10 starts & 986 & 1261 & 746 & 1203 & 1334 & 766 & 1743 & 1007 & 1014 & 775 \\
     CMA-ES & 2511 & 2511 & 2511 & 2511 & 2511 & 2511 & 2511 & 2511 & 2511 & 2511 \\
@@ -2370,7 +2508,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[ht]
   \centering
-  \caption{Results per method, $n = 20$: number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems. ---: not applicable.}
+  \caption{Results per method, $n = 20$ (OA benchmark pool; see Table~\ref{tab:global-20} for the surrogate master and zero-tolerance DIRECT): number of starting points out of twenty from which the global minimum is reached, and area under the data profile over the ten problems. ---: not applicable.}
   \label{tab:methods-20}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -2378,8 +2516,8 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T & area \\
     \midrule
-    box subdivision, 10 per variable & 0 & 0 & 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.24 \\
-    box subdivision, 2 per variable & 0 & 0 & 17 & 0 & 0 & 0 & 0 & 2 & 0 & 0 & 0.44 \\
+    box subdivision (OA), 10 per var. & 0 & 0 & 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0.24 \\
+    box subdivision (OA), 2 per var. & 0 & 0 & 17 & 0 & 0 & 0 & 0 & 2 & 0 & 0 & 0.44 \\
     multistart, 50 starts & 0 & 0 & 0 & 20 & 0 & 0 & 20 & 0 & 0 & 1 & 0.48 \\
     multistart, 10 starts & 0 & 0 & 0 & 20 & 0 & 0 & 19 & 0 & 0 & 0 & 0.48 \\
     CMA-ES & 0 & 0 & 0 & 9 & 0 & 0 & 18 & 0 & 0 & 1 & 0.33 \\
@@ -2398,7 +2536,7 @@ The number of starting points from which each method reaches the global minimum 
 
 \begin{table}[ht]
   \centering
-  \caption{Results per method, $n = 20$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$.}
+  \caption{Results per method, $n = 20$: median number of evaluations of the runs over the twenty starting points, with a budget of $2500$. $^\dagger$ Q3 runs of Section~\ref{sec:q3} ($10$ iterations per box plus $200$-evaluation final L-BFGS-B polish).}
   \label{tab:costs-20}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
@@ -2406,8 +2544,9 @@ The number of starting points from which each method reaches the global minimum 
     \toprule
     method & Ras. & Ack. & S--T & Grie. & Schw. & Mich. & Levy & Lun. & rot.\ Ras. & rot.\ S--T \\
     \midrule
-    box subdivision, 10 per variable & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
-    box subdivision, 2 per variable & 2068 & 2500 & 2500 & 2500 & 2191 & 2500 & 2500 & 2244 & 2500 & 2500 \\
+    box subdivision (surrogate), 10 per var.$^\dagger$ & 2342 & 2410 & 2312 & 2428 & 2308 & 2500 & 2316 & 1656 & 2323 & 2325 \\
+    box subdivision (OA), 10 per var. & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
+    box subdivision (OA), 2 per var. & 2068 & 2500 & 2500 & 2500 & 2191 & 2500 & 2500 & 2244 & 2500 & 2500 \\
     multistart, 50 starts & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 & 2500 \\
     multistart, 10 starts & 1668 & 2144 & 1264 & 1780 & 2500 & 1540 & 2500 & 1746 & 1710 & 1286 \\
     CMA-ES & 2509 & 2509 & 2509 & 2509 & 2509 & 2509 & 2509 & 2509 & 2509 & 2509 \\
@@ -2429,16 +2568,18 @@ The number of starting points from which each method reaches the global minimum 
     the ten problems and the twenty starting points, with $2500$ evaluations,
     EGO being given $500$ in five dimensions and GEKPLS-EGO $200$ equivalent
     evaluations in five and ten dimensions, each run in one process on one
-    core. The time of the method includes that of its master problems. ---: not
-    run.}
+    core. The time of box subdivision includes that of its master problems.
+    $^\dagger$ Q3 runs of Section~\ref{sec:q3} (measured on shared machines).
+    ---: not run.}
   \label{tab:times}
   \small
   \begin{tabular}{lrrr}
     \toprule
     method & $n = 5$ & $n = 10$ & $n = 20$ \\
     \midrule
-    box subdivision, 10 per variable & 8.2 & 5.7 & 8.2 \\
-    box subdivision, 2 per variable & 2.1 & 3.3 & 3.5 \\
+    box subdivision (surrogate), 10 per var.$^\dagger$ & --- & 33 & 37 \\
+    box subdivision (OA), 10 per var. & 8.2 & 5.7 & 8.2 \\
+    box subdivision (OA), 2 per var. & 2.1 & 3.3 & 3.5 \\
     multistart, 50 starts & 0.56 & 0.57 & 0.61 \\
     multistart, 10 starts & 0.14 & 0.23 & 0.42 \\
     CMA-ES & 0.12 & 0.18 & 0.18 \\
@@ -2457,7 +2598,7 @@ The number of starting points from which each method reaches the global minimum 
 \end{table}
 
 \clearpage
-\section{Parameter sensitivity, shifted bounds and scaling}\label{app:ablations}
+\section{Outer approximation: parameter sensitivity, shifted bounds and scaling}\label{app:ablations}
 
 \paragraph{Cut repair and trust-region parameters.}
 The Hamming directional cut repair~\eqref{eq:repair-hamming} was compared with
@@ -2483,8 +2624,8 @@ $13/20$ at $\Delta = 2$ and $17/20$ at $\Delta = 1$ with a calibrated margin);
 $\Delta = 2$ is retained as the initial radius so that the master problem can
 modify two components at once before shrinking to $\Delta = 1$.
 
-\paragraph{Settings of the method.}
-Table~\ref{tab:variants} varies the settings of the default configuration
+\paragraph{Settings of the outer approximation.}
+Table~\ref{tab:variants} varies the settings of the OA default configuration
 (swept convexity with four probes, spread-bounded ladder with headroom factor
 ten, and ten subdivisions per variable) one at a time on the four first
 problems in two and five dimensions ($500n$ evaluations, twenty starting
@@ -2498,9 +2639,9 @@ configuration) but loses scale invariance (Appendix~\ref{sec:sweep-results}).
 
 \begin{table}[ht]
   \centering
-  \caption{Sensitivity to the settings of the method on the four first problems
+  \caption{Sensitivity to the settings of outer approximation (OA) on the four first problems
     ($500n$ evaluations, twenty starting points): area under the data profile
-    and paired difference with the default configuration (computed prior to
+    and paired difference with the OA default configuration (computed prior to
     rounding; $95\%$ bootstrap confidence interval, three decimals where
     borderline). In five dimensions, settings are varied at ten subdivisions
     per variable except for the density row. In two dimensions, two
@@ -2515,7 +2656,7 @@ configuration) but loses scale invariance (Appendix~\ref{sec:sweep-results}).
     \cmidrule(lr){2-3}\cmidrule(lr){4-5}
     setting & area & difference & area & difference \\
     \midrule
-    default configuration          & 0.78 & \multicolumn{1}{c}{reference} & 0.51 & \multicolumn{1}{c}{reference} \\
+    OA default configuration       & 0.78 & \multicolumn{1}{c}{reference} & 0.51 & \multicolumn{1}{c}{reference} \\
     2 subdivisions per variable    & ---  &                                 & 0.46 & $-0.050$ [$-0.098$, $-0.003$] \\
     8 probes                       & 0.77 & $-0.01$ [$-0.04$, $+0.03$]      & 0.44 & $-0.08$ [$-0.11$, $-0.04$] \\
     16 probes                      & 0.80 & $+0.02$ [$-0.02$, $+0.06$]      & 0.34 & $-0.18$ [$-0.22$, $-0.13$] \\
@@ -2532,7 +2673,7 @@ functions with the shifted bounds of Appendix~\ref{app:problems}, which move
 every minimizer away from box centres and faces. Table~\ref{tab:dirmin-center}
 summarizes the domain-centre diagnostic for canonical DIRMIN across five, ten
 and twenty dimensions under shifted bounds and mirrored Lunacek bounds,
-alongside the five-dimensional box-subdivision reference from
+alongside the five-dimensional OA box-subdivision reference from
 Table~\ref{tab:shifted}.
 
 \begin{table}[ht]
@@ -2550,8 +2691,8 @@ Table~\ref{tab:shifted}.
     \toprule
     method & Rastrigin & Ackley & S--T & Griewank & area \\
     \midrule
-    box subdivision, 10 per variable & 12 & 2 & 20 & 0 & 0.49 \\
-    box subdivision, 2 per variable & 0 & 0 & 20 & 0 & 0.40 \\
+    box subdivision (OA), 10 per variable & 12 & 2 & 20 & 0 & 0.49 \\
+    box subdivision (OA), 2 per variable & 0 & 0 & 20 & 0 & 0.40 \\
     multistart, 50 starts & 0 & 0 & 18 & 0 & 0.43 \\
     multistart, 10 starts & 0 & 0 & 6 & 0 & 0.33 \\
     CMA-ES & 0 & 19 & 8 & 0 & 0.54 \\
@@ -2570,10 +2711,10 @@ Table~\ref{tab:shifted}.
     to the position of the domain centre $(L+U)/2$: final distance to the
     global minimum and whether the tolerance is reached (yes/no) in five, ten
     and twenty dimensions. For direct comparison at $n = 5$ on the same shifted
-    bounds, ten-interval box subdivision reaches $12/20$ on Rastrigin, $2/20$
+    bounds, ten-interval box subdivision (OA) reaches $12/20$ on Rastrigin, $2/20$
     on Ackley, $20/20$ on Styblinski--Tang and $0/20$ on Griewank
     (Table~\ref{tab:shifted}), and on original Lunacek two-interval box
-    subdivision reaches $16/20$, $14/20$ and $2/20$ in $5$, $10$ and $20$
+    subdivision (OA) reaches $16/20$, $14/20$ and $2/20$ in $5$, $10$ and $20$
     dimensions.}
   \label{tab:dirmin-center}
   \scriptsize
@@ -2592,27 +2733,27 @@ Table~\ref{tab:shifted}.
 \end{table}
 
 \paragraph{Scaling to ten, twenty and one hundred dimensions.}
-Table~\ref{tab:dimensions-scaled} reports the scaling study on the four first
+Table~\ref{tab:dimensions-scaled} reports the OA scaling study on the four first
 problems with a budget proportional to the dimension ($500n$ evaluations),
 comparing the fixed-$\Delta$ Hamming configurations and the diameter-scheduled
 high-dimensional configuration of Appendix~\ref{sec:trust} (two intervals per
 variable, four probes, swept convexity, and the diameter-scheduled trust region
 algebraically equivalent to Hamming at $m_j = 2$; solved by HiGHS with a
 $1000$-node and ten-minute limit in $100$ dimensions) against the original
-baselines (DIRMIN, TuRBO-1 and GEKPLS-EGO were not evaluated in this $500n$
-scaling suite). Table~\ref{tab:100d-gaps} reports the corresponding median
-final distances and wall-clock times in $100$ dimensions ($50\,000$
-evaluations).
+baselines (the surrogate master, DIRMIN, TuRBO-1 and GEKPLS-EGO were not
+evaluated in this $500n$ scaling suite). Table~\ref{tab:100d-gaps} reports the
+corresponding median final distances and wall-clock times in $100$ dimensions
+($50\,000$ evaluations).
 
 \begin{table}[ht]
   \centering
-  \caption{Scaling with a budget of $500n$ evaluations in ten, twenty and one
+  \caption{Scaling of outer approximation (OA) with a budget of $500n$ evaluations in ten, twenty and one
     hundred dimensions (twenty starting points): area under the data profile
     over the four first problems, area over the three problems other than
     Griewank (w/o G), and number of starting points reaching the optimum of
     Rastrigin, Ackley, Styblinski--Tang and Griewank (R, A, S, G). Areas are
     computed against per-dimension targets. $^\dagger$ Diameter-scheduled
-    high-dimensional configuration (Appendix~\ref{sec:trust}, algebraically
+    high-dimensional OA configuration (Appendix~\ref{sec:trust}, algebraically
     equivalent to Hamming at $m_j = 2$); selected in twenty dimensions on the
     first five starting points, which are included in its twenty-dimensional
     results (it reaches Styblinski--Tang from all fifteen remaining starts as
@@ -2627,10 +2768,10 @@ evaluations).
     \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
     method & area & w/o G & R, A, S, G & area & w/o G & R, A, S, G & area & w/o G & R, A, S, G \\
     \midrule
-    box subdivision, 10 per variable  & 0.32 & 0.39 & 0, 0, 16, 1 & 0.33 & 0.38 & 0, 0, 7, 0 & --- & --- & --- \\
+    box subdivision (OA), 10 per var. & 0.32 & 0.39 & 0, 0, 16, 1 & 0.33 & 0.38 & 0, 0, 7, 0 & --- & --- & --- \\
     \quad 8 probes                    & 0.30 & 0.38 & 0, 0, 12, 0 & 0.33 & 0.37 & 0, 0, 16, 0 & --- & --- & --- \\
     \quad 16 probes                   & 0.28 & 0.36 & 0, 0, 15, 0 & 0.26 & 0.30 & 0, 0, 7, 0 & --- & --- & --- \\
-    box subdivision, 2 per variable   & 0.44 & 0.55 & 0, 0, 20, 0 & 0.63 & 0.63 & 0, 0, 20, 0 & --- & --- & --- \\
+    box subdivision (OA), 2 per var.  & 0.44 & 0.55 & 0, 0, 20, 0 & 0.63 & 0.63 & 0, 0, 20, 0 & --- & --- & --- \\
     \quad diameter-scheduled$^\dagger$ & 0.42 & 0.53 & 0, 0, 20, 0 & 0.67 & 0.67 & 0, 0, 20, 0 & 0.42 & 0.52 & 0, 0, 0, 0 \\
     multistart, 50 starts             & 0.53 & 0.41 & 0, 0, 3, 20 & 0.47 & 0.30 & 0, 0, 0, 20 & 0.31 & 0.09 & 0, 0, 0, 19 \\
     CMA-ES                            & 0.60 & 0.60 & 0, 20, 1, 7 & 0.61 & 0.53 & 0, 20, 0, 12 & 0.45 & 0.33 & 0, 20, 0, 20 \\
@@ -2656,7 +2797,7 @@ evaluations).
     \toprule
     method & Rastrigin & Ackley & S--T & Griewank & time (s) \\
     \midrule
-    box subdivision, 2 per var., diameter-sched. & 99.5 & 18.58 & 148.5 & 0.024 & 224 \\
+    box subdivision (OA), 2 per var., diameter-sched. & 99.5 & 18.58 & 148.5 & 0.024 & 224 \\
     multistart, 50 starts                        & 577.9 & 19.54 & 339.3 & $<10^{-7}$ & 9.7 \\
     CMA-ES                                       & 275.1 & $<10^{-10}$ & 459.4 & $<10^{-12}$ & 181 \\
     IPOP-CMA-ES                                  & 139.3 & $<10^{-10}$ & 346.3 & $<10^{-12}$ & 336 \\

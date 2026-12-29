@@ -7,7 +7,10 @@
  Commons, PO Box 1866, Mountain View, CA 94042, USA.
 -->
 
-# Manuscript: box-subdivision outer approximation
+# Manuscript: box subdivision for multimodal design optimization
+
+*Box subdivision for multimodal design optimization: a bi-level formulation
+and a comparison of master solvers*
 
 Target journal: *Structural and Multidisciplinary Optimization* (Springer
 Nature).

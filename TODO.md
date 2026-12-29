@@ -9,13 +9,13 @@
 
 # À faire
 
-État au 29 décembre 2026, 18 h 40 CET. « Code » désigne le dépôt
+État au 29 décembre 2026, 18 h 45 CET. « Code » désigne le dépôt
 `gemseo-box-subdivision`.
 
 ## 1. Problème de structure multimodal
 
 Les six runs du cantilever avec 4 propositions sont finis et écrits dans le
-papier : médiane 82,11 contre 81,94 au hasard, différence non significative.
+papier : médiane 82,11 contre 81,94 au hasard, différence non significative (Wilcoxon apparié, p = 0,63).
 
 - [ ] Décider des problèmes à comparer. Dépistage : branche du code
       `runs/multimodal-structure`, `benchmarks/structure/PROTOCOL.md`. Candidats
@@ -27,27 +27,37 @@ papier : médiane 82,11 contre 81,94 au hasard, différence non significative.
 
 ## 2. Papier
 
-- [ ] Ajouter le test des premières boîtes (règle d'origine contre tirage au
-      hasard : pas d'effet visible en 10 et 20 variables ; code,
-      `covers-report.txt`), s'il est jugé utile.
-- [ ] `README.md` : le titre et la description parlent encore de l'outer
-      approximation.
+- [x] Ajouter le test des premières boîtes (`covers-report.txt` : $p = 0{,}16$ en
+      10D, $p = 0{,}38$ en 20D) en section 4.4.
+- [x] `README.md` : titre et description mis à jour autour de la subdivision en
+      boîtes et de la comparaison des maîtres.
+- [x] Appliquer les correctifs de la seconde revue *SMO* dans `main.tex`,
+      `abstract.tex` et `references.bib` (priors/bornes/jitter GP et formule de
+      Kronecker en §3.2, notation $n_c$, standardisation/arrêt MILP, test apparié
+      cantilever $p = 0{,}1875$ + facteur confondant 9 probes, coûts/temps du
+      surrogate en Annexe F, étiquetage explicite OA en Annexes E–G, Proposition 1,
+      résumé raccourci sous 250 mots, correctifs ligne par ligne).
 - [ ] Ouvrir une PR de `rewrite/box-subdivision` vers `main` et décider du sort de
       la PR #2 (`review/author-remarks-2`), antérieure à la réécriture.
 
 ## 3. Code : version 2.0.0
 
 - [ ] PR #57 : tous les tests passent. Reste à fusionner.
-- [ ] Créer la version `2.0.0` (sans « v ») sur GitHub après la fusion.
-- [ ] Ouvrir les PR des branches `runs/density-q3`, `feat/surrogate-trust-region`
-      (qui contient la précédente) et `runs/cantilever-repeats`.
+- [ ] Ouvrir et fusionner les PR des branches `runs/density-q3`,
+      `feat/surrogate-trust-region` (qui contient la précédente) et
+      `runs/cantilever-repeats` **avant** de créer le tag `2.0.0`.
 - [ ] `REPLICATION.md` : noms de tableaux dépassés ; ajouter les commandes du
       surrogate pour les densités, les profils, les répétitions du cantilever et la
       région de confiance.
-- [ ] Le script de benchmark et le package ne répartissent pas les poids
-      d'exploration de la même façon au-delà de 4 propositions (0, 1, 2, 3, 3, …
-      contre 0 à 3 régulièrement) : aligner le script, sans refaire les runs à 4
-      propositions, qui ne changent pas.
+- [ ] Aligner `benchmarks/surrogate_master.py` sur `_surrogate_master.py` :
+      répartition linéaire des poids $\kappa$ au-delà de 4 propositions, tri
+      déterministe `sorted(excluded)` (corrige les 24 écarts d'historique Q3),
+      et même désactivation des critères d'arrêt stagnation/répétition en Q3.
+- [ ] Décider s'il faut intégrer le polish local final (L-BFGS-B / MMA) en option
+      directement dans `BoxSubdivisionScenario` (actuellement documenté en §3.4
+      comme exécuté par le script de benchmark).
+- [ ] Créer la version `2.0.0` (sans « v ») sur GitHub **après** toutes ces
+      fusions (et idéalement archiver un DOI Zenodo pour *SMO*).
 - [ ] Décider du sort de la PR #53 (ablations).
 
 ## 4. Présentation et vidéo
