@@ -9,30 +9,21 @@
 
 # À faire
 
-État au 29 décembre 2026, 11 h 45 CET. « Code » désigne le dépôt
+État au 29 décembre 2026, 18 h 40 CET. « Code » désigne le dépôt
 `gemseo-box-subdivision`.
 
-## 1. En cours : cantilever avec 4 propositions par tour
+## 1. Problème de structure multimodal
 
-Le surrogate a été réglé avec 4 propositions par tour, mais lancé avec 9 sur le
-cantilever : 12 tours au lieu d'environ 27, et 6 propositions sur 9 au poids
-d'exploration maximal. Six runs tournent avec 4 propositions, le reste étant
-inchangé.
+Les six runs du cantilever avec 4 propositions sont finis et écrits dans le
+papier : médiane 82,11 contre 81,94 au hasard, différence non significative.
 
-- [ ] Récupérer les runs, branches du code `runs/cantilever-probes-1` (graines 101
-      et 102), `-2` (103 et 104), `-3` (105 et règle d'origine), et les fusionner
-      dans `runs/cantilever-repeats`.
-- [ ] Lancer `benchmarks/shards/surrogate/report_repeats.py` : valeurs et tests.
-      Test principal, fixé avant les runs : Mann-Whitney à 5 % contre les cinq runs
-      au hasard existants.
-- [ ] Écrire le résultat dans `benchmarks/shards/surrogate/PROTOCOL.md`, quel
-      qu'il soit.
-- [ ] Mettre à jour le papier : section 5.4, tableau des répétitions, résumé,
-      conclusion, limite (vi). Dire que les runs publiés ont 9 propositions, avec
-      leur répartition des poids, et que les runs au hasard gardent 9 propositions,
-      ce qui avantage un peu le surrogate.
-- [ ] Si le surrogate gagne de peu : décider si des runs au hasard avec 4
-      propositions sont nécessaires.
+- [ ] Décider des problèmes à comparer. Dépistage : branche du code
+      `runs/multimodal-structure`, `benchmarks/structure/PROTOCOL.md`. Candidats
+      retenus : cantilever avec barres de départ au hasard, poutre en vibration.
+- [ ] Écrire le protocole, puis comparer les méthodes avec les mêmes départs et
+      le même budget.
+- [ ] Corriger dans GGP le gradient de la contrainte mécanique, faux dans la
+      partie vide du domaine (corrigé seulement dans `screen_stress.py`).
 
 ## 2. Papier
 
@@ -46,8 +37,7 @@ inchangé.
 
 ## 3. Code : version 2.0.0
 
-- [ ] PR #57 : le test macOS a été annulé par GitHub faute de machine ; il a été
-      relancé le 29 décembre. Fusionner la PR s'il passe.
+- [ ] PR #57 : tous les tests passent. Reste à fusionner.
 - [ ] Créer la version `2.0.0` (sans « v ») sur GitHub après la fusion.
 - [ ] Ouvrir les PR des branches `runs/density-q3`, `feat/surrogate-trust-region`
       (qui contient la précédente) et `runs/cantilever-repeats`.

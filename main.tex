@@ -1220,9 +1220,12 @@ sub-problem, and two runs in which the boxes are drawn at random within the trus
 region, with two seeds. Finally, the surrogate master and the random choice are compared over five
 repetitions. Since the initial design is imposed and the first boxes contain no random number, the
 order of the intervals in the two covers is drawn at random for these runs, the first box being kept;
-the two runs of a repetition start from the same $20$ boxes. These runs thus compare two ways of choosing the
+the runs of a repetition start from the same $20$ boxes. These runs thus compare two ways of choosing the
 following boxes, and are not repetitions of the method itself. The comparison, by the exact two-sided Mann--Whitney test at the level of $5\%$, was
-fixed before the runs. The final MMA over the whole
+fixed before the runs. These runs have nine probes per iteration, hence $12$ iterations, six of the nine probes having the
+largest weight of the standard deviation, whereas the surrogate master has four probes on the analytic problems. The runs with the surrogate master are therefore repeated
+with four probes, hence $27$ iterations, from the same first boxes and with the same budget. This change was decided after the
+results with nine probes were known, and the random runs are not repeated: they keep nine probes, which favours the surrogate master with four. The final MMA over the whole
 design space is used in these runs only, and not with the outer approximation, the multistart and the
 tunneling method. The problem is also solved by MMA from the initial design,
 by a multistart of MMA from $63$ designs whose $54$ bar positions and angles
@@ -1298,10 +1301,12 @@ so that the results of the two random runs lie on either side of that of the
 second surrogate run. Over the five repetitions with random covers, the
 compliance is between $82.00$ and $82.75$ with the surrogate master, with a median of $82.35$, and between $81.76$ and $82.23$
 with random boxes, with a median of $81.94$ (Table~\ref{tab:repetitions}). The difference is significant
-($p = 0.032$) and in favour of the random boxes, although it amounts to $0.5\%$ of the medians only. On this problem, the surrogate master
-thus selects worse boxes than a random choice within the trust region. The cause is not established. The
+($p = 0.032$) and in favour of the random boxes, although it amounts to $0.5\%$ of the medians only. With four probes, the median
+of the surrogate master is $82.11$, and the difference is significant neither with the random boxes ($p = 0.42$) nor with the
+surrogate master with nine probes ($p = 0.22$). With the first boxes of the method, four probes give $82.40$, against $81.43$ with nine. On this problem, the surrogate master
+thus does not select better boxes than a random choice within the trust region. The cause is not established. The
 surrogate master has no trust region: after the first $20$ boxes, the median number of poses by which a box differs from the closest
-box solved before is between $1$ and $14$ depending on the repetition, against $1$ in the five random runs. A trust region was therefore tried
+box solved before is between $1$ and $14$ with nine probes and between $1$ and $4$ with four, depending on the repetition, against $1$ in the five random runs. A trust region was therefore tried
 afterwards on seven analytic functions in ten and twenty dimensions, with four new seeds. None of its three
 versions, i.e.\ at most two variables changed, at most a quarter of them, or the first version for every other probe, has a better mean rank than the
 method without it ($2.77$, $2.46$ and $2.50$, against $2.28$), which was therefore kept. In these runs, the surrogate master has a lower final value than a random
@@ -1311,15 +1316,16 @@ functions do not reproduce the behaviour observed with the $54$ poses.
 \begin{table}[t]
   \centering
   \caption{Short cantilever problem, repetitions with random covers and $450$ iterations per
-    sub-problem: compliance at the end of the budget. The two runs of a column start from the same $20$ boxes.}
+    sub-problem: compliance at the end of the budget. The runs of a column start from the same $20$ boxes.}
   \label{tab:repetitions}
   \small
   \begin{tabular}{lrrrrrr}
     \toprule
     repetition & 1 & 2 & 3 & 4 & 5 & median \\
     \midrule
-    surrogate master & 82.13 & 82.75 & 82.00 & 82.73 & 82.35 & 82.35 \\
-    random boxes, trust region & 81.94 & 81.76 & 82.23 & 81.85 & 81.95 & 81.94 \\
+    surrogate master, nine probes & 82.13 & 82.75 & 82.00 & 82.73 & 82.35 & 82.35 \\
+    surrogate master, four probes & 82.23 & 82.55 & 81.97 & 82.11 & 81.68 & 82.11 \\
+    random boxes, nine probes & 81.94 & 81.76 & 82.23 & 81.85 & 81.95 & 81.94 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1391,8 +1397,8 @@ function is solved by no method, and the rotated Rastrigin function in two runs 
 
 On the topology optimization problem, the lowest compliance was obtained by a run of the surrogate master,
 $3.1\%$ below that of MMA from the initial design. This single run is not representative: over five repetitions with
-random first boxes, random boxes of the trust region give a significantly lower compliance than the surrogate master,
-with medians of $81.94$ and $82.35$. The advantage of the surrogate master on the analytic problems is
+random first boxes, random boxes of the trust region give a significantly lower compliance than the surrogate master with nine probes,
+with medians of $81.94$ and $82.35$, and the difference is not significant with four probes, with a median of $82.11$. The advantage of the surrogate master on the analytic problems is
 therefore not transferred to this problem. Multistart gives a compliance of $82.38$ in a single run, so that no advantage of the subdivision
 can be claimed either.
 
