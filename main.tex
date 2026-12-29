@@ -1217,7 +1217,12 @@ $450$ iterations per sub-problem, a quarter of $1800$ as $10$ is a quarter of $4
 $1080$ designs, i.e.\ ten per variable, for a final MMA over the whole design
 space. Three controls are added: the same run with $1800$ iterations per
 sub-problem, and two runs in which the boxes are drawn at random within the trust
-region, with two seeds. The final MMA over the whole
+region, with two seeds. Finally, the surrogate master and the random choice are compared over five
+repetitions. Since the initial design is imposed and the first boxes contain no random number, the
+order of the intervals in the two covers is drawn at random for these runs, the first box being kept;
+the two runs of a repetition start from the same $20$ boxes. These runs thus compare two ways of choosing the
+following boxes, and are not repetitions of the method itself. The comparison, by the exact two-sided Mann--Whitney test at the level of $5\%$, was
+fixed before the runs. The final MMA over the whole
 design space is used in these runs only, and not with the outer approximation, the multistart and the
 tunneling method. The problem is also solved by MMA from the initial design,
 by a multistart of MMA from $63$ designs whose $54$ bar positions and angles
@@ -1285,12 +1290,36 @@ it does not use the adjoint sensitivities.
 \end{figure}
 MMA from the initial design terminates at $C = 84.03$
 (Table~\ref{tab:cantilever}, Fig.~\ref{fig:cantilever}). The surrogate master
-obtains the lowest compliance, $C = 81.43$, of which the final MMA brings the decrease from
+obtains the lowest compliance of Table~\ref{tab:cantilever}, $C = 81.43$, of which the final MMA brings the decrease from
 $82.01$. This difference cannot be attributed to the choice of the boxes: with
 one run per setting, the compliance is $82.13$ when the sub-problems are given
 $1800$ iterations, and $82.36$ and $81.97$ when the boxes are drawn at random,
 so that the results of the two random runs lie on either side of that of the
-second surrogate run. The master problems take $78\text{ s}$ of the $4.0$~hours
+second surrogate run. Over the five repetitions with random covers, the
+compliance is between $82.00$ and $82.75$ with the surrogate master, with a median of $82.35$, and between $81.76$ and $82.23$
+with random boxes, with a median of $81.94$ (Table~\ref{tab:repetitions}). The difference is significant
+($p = 0.032$) and in favour of the random boxes, although it amounts to $0.5\%$ of the medians only. On this problem, the surrogate master
+thus selects worse boxes than a random choice within the trust region. The cause was not
+investigated; the surrogate master has no trust region, and its hyperparameters are shared by the positions and the angles of all
+the bars.
+
+\begin{table}[t]
+  \centering
+  \caption{Short cantilever problem, repetitions with random covers and $450$ iterations per
+    sub-problem: compliance at the end of the budget. The two runs of a column start from the same $20$ boxes.}
+  \label{tab:repetitions}
+  \small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    repetition & 1 & 2 & 3 & 4 & 5 & median \\
+    \midrule
+    surrogate master & 82.13 & 82.75 & 82.00 & 82.73 & 82.35 & 82.35 \\
+    random boxes, trust region & 81.94 & 81.76 & 82.23 & 81.85 & 81.95 & 81.94 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The master problems take $78\text{ s}$ of the $4.0$~hours
 of the run. The outer approximation with ten
 intervals reaches $C = 82.59$ in its first sub-problem, a restart of MMA at the
 centre of the box of the initial design with the bounds of this box, and $82.07$
@@ -1307,7 +1336,7 @@ two changed components among $54$, the ten-interval method performs a local
 combinatorial search over the poses of a few bars rather than a global
 exploration of the $10^{54}$ boxes. The differences between the
 gradient-based global methods (ten-interval box subdivision, multistart and
-tunneling), at most $1.8\%$, rest on a single run of each method on one mesh, and the
+tunneling), at most $1.8\%$ in Table~\ref{tab:cantilever}, rest on a single run of each method on one mesh, and the
 global optimum of this problem is unknown. Rounding errors alone have an effect of a comparable
 order: when another build of the NumPy library is used, the designs differ from the twelfth digit, the master problem
 then selects other boxes, and the outer approximation with ten intervals ends at $82.37$
@@ -1355,11 +1384,12 @@ with ten intervals, DIRMIN reaches more targets during the first $900$ to $1500$
 in most cases. The Michalewicz
 function is solved by no method, and the rotated Rastrigin function in two runs only.
 
-On the topology optimization problem, the surrogate master obtained the lowest
-compliance, $3.1\%$ below that of MMA from the initial design. Since the
-selection of the boxes at random gives compliances at most $1.1\%$ higher, and multistart a compliance $1.2\%$ higher, with a single run
-per setting, no advantage of the master solver, or of the subdivision, can be
-claimed on this problem.
+On the topology optimization problem, the lowest compliance was obtained by a run of the surrogate master,
+$3.1\%$ below that of MMA from the initial design. This single run is not representative: over five repetitions with
+random first boxes, random boxes of the trust region give a significantly lower compliance than the surrogate master,
+with medians of $81.94$ and $82.35$. The advantage of the surrogate master on the analytic problems is
+therefore not transferred to this problem. Multistart gives a compliance of $82.38$ in a single run, so that no advantage of the subdivision
+can be claimed either.
 
 \paragraph{Limitations.} (i) The settings of the surrogate master were selected on nine
 of the twelve analytic functions, whereas the other solvers have their default
@@ -1377,8 +1407,8 @@ master problem. The outer approximation takes about twice as long. These
 durations are acceptable for expensive simulations only, and the quality of the
 selection was not assessed in this dimension. (v) The analytic problems are bound
 constrained, and the surrogate master assumes that every box contains a feasible
-design. Problems in which this is not the case were not considered. (vi) The topology optimization problem was solved once per
-setting, on a single mesh.
+design. Problems in which this is not the case were not considered. (vi) A single topology optimization problem was
+considered, on a single mesh; only the choice of the boxes was repeated, and the other methods were run once.
 
 \paragraph{Future work.} The extension to constrained problems requires a value
 for the boxes without a feasible design, for instance through a model of the
