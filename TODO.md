@@ -22,42 +22,54 @@ inchangé.
 - [ ] Récupérer les runs, branches du code `runs/cantilever-probes-1` (graines 101
       et 102), `-2` (103 et 104), `-3` (105 et règle d'origine), et les fusionner
       dans `runs/cantilever-repeats`.
-- [ ] Lancer `benchmarks/shards/surrogate/report_repeats.py` : valeurs et tests.
-      Test principal, fixé avant les runs : Mann-Whitney à 5 % contre les cinq runs
-      au hasard existants.
+- [ ] Lancer `benchmarks/shards/surrogate/report_repeats.py` en remplaçant le
+      Mann-Whitney non apparié par un **test apparié** (Wilcoxon signé-rang exact
+      ou permutation appariée, puisque les paires partagent les mêmes 20 boîtes).
+      Note : avec 5 paires, le seuil minimal atteignable est $2/2^5 = 0{,}0625$ ;
+      ajouter au moins 1 à 3 paires ($N \ge 6$, idéalement 8–10) si un test à 5 %
+      est voulu, ou présenter les 5 paires sans revendiquer de significativité.
 - [ ] Écrire le résultat dans `benchmarks/shards/surrogate/PROTOCOL.md`, quel
       qu'il soit.
-- [ ] Mettre à jour le papier : section 5.4, tableau des répétitions, résumé,
-      conclusion, limite (vi). Dire que les runs publiés ont 9 propositions, avec
-      leur répartition des poids, et que les runs au hasard gardent 9 propositions,
-      ce qui avantage un peu le surrogate.
+- [ ] Mettre à jour la section 4.4, le tableau des répétitions, le résumé et la
+      conclusion avec les résultats 4 propositions (les runs 9 propositions et
+      leur facteur confondant sont déjà documentés dans `main.tex`).
 - [ ] Si le surrogate gagne de peu : décider si des runs au hasard avec 4
       propositions sont nécessaires.
 
 ## 2. Papier
 
-- [ ] Ajouter le test des premières boîtes (règle d'origine contre tirage au
-      hasard : pas d'effet visible en 10 et 20 variables ; code,
-      `covers-report.txt`), s'il est jugé utile.
-- [ ] `README.md` : le titre et la description parlent encore de l'outer
-      approximation.
+- [x] Ajouter le test des premières boîtes (`covers-report.txt` : $p = 0{,}16$ en
+      10D, $p = 0{,}38$ en 20D) en section 4.4.
+- [x] `README.md` : titre et description mis à jour autour de la subdivision en
+      boîtes et de la comparaison des maîtres.
+- [x] Appliquer les correctifs de la seconde revue *SMO* dans `main.tex`,
+      `abstract.tex` et `references.bib` (priors/bornes/jitter GP et formule de
+      Kronecker en §3.2, notation $n_c$, standardisation/arrêt MILP, test apparié
+      cantilever $p = 0{,}1875$ + facteur confondant 9 probes, coûts/temps du
+      surrogate en Annexe F, étiquetage explicite OA en Annexes E–G, Proposition 1,
+      résumé raccourci sous 250 mots, correctifs ligne par ligne).
 - [ ] Ouvrir une PR de `rewrite/box-subdivision` vers `main` et décider du sort de
       la PR #2 (`review/author-remarks-2`), antérieure à la réécriture.
 
 ## 3. Code : version 2.0.0
 
-- [ ] PR #57 : le test macOS a été annulé par GitHub faute de machine ; il a été
-      relancé le 29 décembre. Fusionner la PR s'il passe.
-- [ ] Créer la version `2.0.0` (sans « v ») sur GitHub après la fusion.
-- [ ] Ouvrir les PR des branches `runs/density-q3`, `feat/surrogate-trust-region`
-      (qui contient la précédente) et `runs/cantilever-repeats`.
+- [ ] PR #57 : attendre la fin du check `Tests (macos-latest, Python 3.13)` (en
+      `QUEUED`) et fusionner la PR.
+- [ ] Ouvrir et fusionner les PR des branches `runs/density-q3`,
+      `feat/surrogate-trust-region` (qui contient la précédente) et
+      `runs/cantilever-repeats` **avant** de créer le tag `2.0.0`.
 - [ ] `REPLICATION.md` : noms de tableaux dépassés ; ajouter les commandes du
       surrogate pour les densités, les profils, les répétitions du cantilever et la
       région de confiance.
-- [ ] Le script de benchmark et le package ne répartissent pas les poids
-      d'exploration de la même façon au-delà de 4 propositions (0, 1, 2, 3, 3, …
-      contre 0 à 3 régulièrement) : aligner le script, sans refaire les runs à 4
-      propositions, qui ne changent pas.
+- [ ] Aligner `benchmarks/surrogate_master.py` sur `_surrogate_master.py` :
+      répartition linéaire des poids $\kappa$ au-delà de 4 propositions, tri
+      déterministe `sorted(excluded)` (corrige les 24 écarts d'historique Q3),
+      et même désactivation des critères d'arrêt stagnation/répétition en Q3.
+- [ ] Décider s'il faut intégrer le polish local final (L-BFGS-B / MMA) en option
+      directement dans `BoxSubdivisionScenario` (actuellement documenté en §3.4
+      comme exécuté par le script de benchmark).
+- [ ] Créer la version `2.0.0` (sans « v ») sur GitHub **après** toutes ces
+      fusions (et idéalement archiver un DOI Zenodo pour *SMO*).
 - [ ] Décider du sort de la PR #53 (ablations).
 
 ## 4. Présentation et vidéo
