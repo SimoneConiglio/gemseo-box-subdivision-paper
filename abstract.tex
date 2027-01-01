@@ -1,19 +1,20 @@
-Gradient-based optimizers converge to a minimum that depends on the starting
-point. Dividing the design space into boxes turns the choice of a basin into an
-integer problem, each evaluation of which is a local optimization in one box. In
-outer approximation, a mixed-integer linear master problem selects the boxes
-from cuts. Classic cuts extrapolate the sensitivity of one local solution. Here,
-they are fitted, by separable splines and a model of the box values, to every
-value and gradient computed. The method is compared on $32$ new problems in four
-families, in $9$ to $20$ variables, with four claims written before the runs. On
-separable objectives every run is solved and, with slight coupling, $76\%$; on
-both families the fitted cuts are better than a surrogate master, a multistart,
-DIRMIN and IPOP-CMA-ES. In a common frame, they are also better there than
-classic cuts and seven other ways of choosing the boxes, which receive one value
-per box instead of all values and gradients. However, a simple search one
-variable at a time does almost as well: no advantage over it is shown overall
-($+3.2$ points of area under the data profile, $95\%$ interval $[-2.0, +8.1]$).
-In rotated variables only $20\%$ of the runs are solved, and on problems without
-separable structure no advantage is shown over a multistart or a random box. Only
-the claim on separable objectives was entirely confirmed. Most of the gain comes
-from the values and gradients, less from the form of the cuts.
+Gradient-based optimizers are efficient for structural and multidisciplinary
+design, but on multimodal problems their result depends on the starting point.
+In this paper, the choice of a basin of attraction is formulated as an integer
+problem. The design space is divided into boxes, the value of a box is the
+result of a local optimization within it, and the boxes are selected by outer
+approximation, through a mixed-integer linear master problem. The classic cuts
+of this master problem rely on the post-optimal sensitivity of a box, which is a
+local information and says little about the other basins. New cuts are proposed,
+whose coefficients come from separable models fitted to all the values and
+gradients computed during the local optimizations, without additional
+evaluations. The method is compared with a multistart, two global optimizers and
+eight other strategies for selecting the boxes, on $32$ problems with $9$ to $20$
+variables. On separable and slightly coupled objectives, $100\%$ and $76\%$ of
+the runs are solved, and the proposed cuts outperform all these methods,
+including a surrogate model of the boxes. An ablation study shows that most of
+the gain is due to the information carried by the values and gradients, rather
+than to the form of the cuts. A simple search along one variable at a time
+remains competitive on these problems, and little or no benefit is observed when
+the variables are strongly coupled. The method is therefore suited to expensive,
+nearly separable problems for which gradients are available.

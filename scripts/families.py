@@ -15,7 +15,7 @@ retained and the bootstrap are those of ``analyse_families.py`` of the same dire
 written before the runs.
 
 Written: ``tables/families*.tex``, ``tables/pilots*.tex``, ``tables/origin*.tex``,
-``tables/intervals.tex``, ``figures/profiles_*.pdf`` and
+``tables/intervals.tex``, ``tables/dimension.tex``, ``figures/profiles_*.pdf`` and
 ``data/families.json``, which holds every number with more digits.
 """
 
@@ -301,6 +301,32 @@ write("intervals", lines)
 d = difference("oa:raw", "oa40:raw", 0.05)
 data["differences"]["iterations:6-40"] = d.round(3).tolist()
 data["means"]["iterations:40"] = {"all": MEANS["oa40:raw"].round(3).tolist(), "runs": len(calls["oa40:raw"])}
+
+# From the small to the large dimension, in the common frame.
+DROPS = {
+    "fitted": "fitted cuts",
+    "fitted-values": "values only, no gradient",
+    "gpseq": "surrogate",
+}
+SIDES = {
+    m: [{p: score(f"pilot-{m}:raw", p, big) for p in KEYS} for big in (False, True)]
+    for m in DROPS
+}
+lines = []
+for m, title in DROPS.items():
+    small, large = map(by_family, SIDES[m])
+    lines.append(
+        " & ".join([title, *(f"{a[0]:.1f} & {b[0]:.1f}" for a, b in zip(small, large, strict=True))])
+    )
+    SCORES[f"loss:{m}"] = {p: SIDES[m][0][p] - SIDES[m][1][p] for p in KEYS}
+    data["means"][f"dimension:{m}"] = {
+        "all": small.round(3).tolist(), "large": large.round(3).tolist(), "runs": 320
+    }  # fmt: skip
+write("dimension", lines)
+for m in ("fitted-values", "gpseq"):
+    d = difference(f"loss:{m}", "loss:fitted", 0.05)
+    data["differences"][f"dimension:{m}"] = d.round(3).tolist()
+    print("loss of", m, "minus that of the fitted cuts", d[:, :, 0].round(1).tolist())
 
 # The runs solved on each problem, for each dimension, of five.
 lines = []

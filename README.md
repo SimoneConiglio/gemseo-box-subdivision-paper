@@ -66,7 +66,8 @@ python scripts/fitted_cut.py RUNS/benchmarks/integrated PACKAGE/src
 | file | source |
 |------|--------|
 | `tables/families*.tex`, `tables/pilots*.tex`, `figures/profiles_*.pdf`, `data/families.json` | `families_main.jsonl.gz` and `families_pilots.jsonl.gz`, by `scripts/families.py` |
-| `tables/origin*.tex`, `tables/intervals.tex` | `families_origin.jsonl.gz`, `intervals_coarse.jsonl.gz` and `intervals_fine.jsonl.gz`, by `scripts/families.py` |
+| `tables/origin*.tex`, `tables/intervals.tex`, `tables/dimension.tex` | `families_origin.jsonl.gz`, `intervals_coarse.jsonl.gz` and `intervals_fine.jsonl.gz`, by `scripts/families.py` |
+| `tables/spline-cost.tex`, `data/spline_cost.json` | durations measured by `scripts/spline_cost.py` with the package |
 | `figures/fitted_cut.pdf` | illustration computed by `scripts/fitted_cut.py` with the package |
 | `tables/masters.tex` (Appendix E), `figures/subdivision.pdf` | scripts of `REPLICATION.md` of the code repository; the rows of the table are renamed here |
 
@@ -74,7 +75,7 @@ The other numbers of the text come from files of `benchmarks/integrated`:
 
 | section | source |
 |---------|--------|
-| claims, results by family | `PROTOCOL3.md` |
+| hypotheses, results by family | `PROTOCOL3.md` |
 | numbers by dimension and durations | `data/families.json` of this repository |
 | earlier tests | `NOTES.md`, `PROTOCOL.md`, `PROTOCOL2.md` |
 | beams, mechanisms (Appendix D) | `NOTES.md`, `PROTOCOL2.md` |

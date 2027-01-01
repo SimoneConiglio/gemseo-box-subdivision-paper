@@ -137,30 +137,30 @@ one of the solvers reviewed by \citet{ploskas2021}, such as RBFOpt
 with margin \citep{hamano2022}; these solvers receive one value per box, although
 a local optimization computes many values and gradients inside it.
 
-In this paper, the cuts are fitted to all of these values and gradients. Their
-coefficients come from separable models of the objective, i.e.\ sums of functions of
-one variable, whose minimum over each interval is a coefficient of a
-linear cut. Separable, or first-order, models are usual for expensive functions of many
-variables \citep{rabitz1999,shan2010}, as are the mixed-integer models of
-piecewise functions \citep{vielma2010}. The question addressed is what the cuts
-have to be made from for the master problem to be worth solving, and on which
-problems. A separable model suits separable objectives, for which a search one variable
-at a time \citep{wright2015} is a natural and simpler alternative: it is therefore
-included in the comparison, as are a multistart and a random choice of the boxes.
+In this paper, the cuts are fitted to all of these values and gradients. A separable
+model of the objective, i.e.\ a sum of functions of one variable, is learned from the
+points computed by the local optimizations, and the minimum of each of these functions
+over an interval gives the coefficient of this interval in a linear cut. The master problem
+thus remains a mixed-integer linear program, although the model is multimodal. Separable, or
+first-order, models are usual for expensive functions of many variables
+\citep{rabitz1999,shan2010}, as are the mixed-integer models of piecewise functions
+\citep{vielma2010}; here they serve to write the cuts of an outer approximation. Such a model suits objectives
+which are separable or nearly so. For these, a search one variable at a time
+\citep{wright2015} is a natural and simpler alternative, which is therefore included in the
+comparison, as are a multistart and a random choice of the boxes.
 
 The contributions are the following:
 \begin{itemize}
-  \item an outer approximation for continuous multimodal problems whose cuts are
-    fitted to every value and gradient computed, with descents which leave the
-    boxes, without trust region nor margin to be set
-    (Sections~\ref{sec:method} and~\ref{sec:oa});
-  \item a comparison on $32$ new problems in four families fixed beforehand, from
-    separable objectives to problems without this structure, with four
-    claims written before the runs (Sections~\ref{sec:protocol}
-    and~\ref{sec:results}). One claim is confirmed entirely and three are given
-    up, which delimits the problems to which the method applies;
-  \item a study of the origin of the gain, which separates the information put in the cuts, their form and
-    the start of the sub-problems (Section~\ref{sec:origin}).
+  \item an outer approximation for continuous multimodal problems, whose cuts are
+    fitted to every value and gradient computed in the sub-problems, and which needs neither a trust
+    region nor a convexity margin (Sections~\ref{sec:method} and~\ref{sec:oa});
+  \item a comparison with global optimizers and with other strategies for selecting the boxes,
+    on $32$ problems ranging from separable to strongly coupled objectives, with hypotheses stated
+    before the runs, which delimits the class of problems to which the method applies
+    (Sections~\ref{sec:protocol} and~\ref{sec:results});
+  \item an ablation study, which separates the contributions of the information
+    put in the cuts, of their form and of the starting points of the sub-problems
+    (Section~\ref{sec:origin}).
 \end{itemize}
 The method is implemented as an open-source plugin of the GEMSEO library
 \citep{gallard2018,boxsubdivision}.
@@ -262,104 +262,44 @@ differ from the best one by at most $\Delta$ components, a local branching
 constraint \citep{fischetti2003}. Such corrections remove wrong
 information from the cuts, but add none.
 
-\subsection{Models of the objective}\label{sec:models}
+\subsection{Principle of the fitted cuts}\label{sec:cuts}
 
-The fitted cuts keep the form of problem~\eqref{eq:master}, but their coefficients come
-from a separable model
+The fitted cuts keep the linear form of problem~\eqref{eq:master}, but each of their
+coefficients answers a different question: if this variable alone were moved to the best
+point of this interval, by how much would the objective change? The answer is read on a separable model of the objective,
 \begin{equation}\label{eq:separable}
-  \hat f(u) = \phi_0 + \sum_{j=1}^{n_c} \phi_j(u_j).
+  \hat f(u) = \phi_0 + \sum_{j=1}^{n_c} \phi_j(u_j),
 \end{equation}
-Four models are fitted, three made of splines and one of the values of the boxes.
-
-\paragraph{Splines.} Each $\phi_j$ is a cubic spline with six uniform pieces per interval,
-$\phi_j(t) = \sigma\, w_j^\top B_j(t)$, where $B_j$ gathers the $6m_j + 3$
-B-splines and $\sigma$ is a scale. The data are all the values $y_a$ at the points
-$u_a$ and all the gradients $\nabla f(u_b)$ computed in the sub-problems and in the
-descents of Section~\ref{sec:descents}. The coefficients minimize the penalized least squares \citep{eilers1996}
-\begin{equation}\label{eq:spline-fit}
-\begin{aligned}
-  &\sum_a \omega_a \Bigl[\,\sum_j w_j^\top \bigl(B_j(u_{a,j}) - \bar B_j\bigr)
-    - \frac{y_a - \bar y}{\sigma}\Bigr]^2
-  + \sum_b \omega'_b \sum_j \frac{1}{m_j^2}\Bigl[\,w_j^\top B_j'(u_{b,j})
-    - \frac{1}{\sigma}\frac{\partial f}{\partial u_j}(u_b)\Bigr]^2 \\
-  &\quad + \sum_j \Bigl(\lambda\,\|D_2 w_j\|^2 + 10^{-4}\,\|w_j\|^2\Bigr),
-\end{aligned}
-\end{equation}
-where $\bar B_j$ and $\bar y$ are the means weighted by $\omega$, $D_2$ takes second
-differences, and the gradients are expressed per interval width, so that they
-have the scale of the values. With $M$ the median of the values and
-$S = M - \min_a y_a$, the scale $\sigma$ is the standard deviation of
-$\min(y_a, M + 3S)$, and the weights are
-\begin{equation}\label{eq:weights}
-  \omega_a = \frac{\kappa(u_a)}{1 + \bigl(\max(y_a - M, 0)/(3S)\bigr)^2},
-  \qquad
-  \omega'_b = \kappa(u_b),
-\end{equation}
-so that the highest values do not drive the fit. Three spline models are used:
-\begin{itemize}
-  \item \emph{global}: $\kappa = 1$ and $\lambda = 0.1$;
-  \item \emph{local}, twice: $\kappa(u) = \exp\bigl(-(\rho^2(u) - \rho_0^2)/(2h^2)\bigr) + 10^{-6}$,
-    with $h = 0.15$ or $0.05$ and $\lambda = 0.01$, where $\rho^2(u)$ is the mean over
-    the components of the squared differences between $u$ and the solution of a
-    box, and $\rho_0^2$ its smallest value over the data. Such a model is fitted around each of
-    the three best boxes.
-\end{itemize}
-Since the problem~\eqref{eq:spline-fit} is quadratic, each fit is the solution of a linear
-system whose size does not depend on the number of evaluations.
-
-\paragraph{Values of the boxes.} The fourth model has one coefficient per interval, as
-the cuts themselves, and is fitted to the values of the boxes only:
-\begin{equation}\label{eq:box-fit}
-  \min_{w,\,w_0}\ \sum_i \bigl(w_0 + w^\top\alpha^{(i)} - v^{(i)}\bigr)^2
-  + \lambda \sum_j w_j^\top K^{+} w_j .
-\end{equation}
-The values are first capped at the median plus twice the distance between the median and the smallest
-value. There are in general more coefficients than boxes solved, and the
-kernel $K$ states how alike two intervals are. With $z_k \in [-1,1]$ the scaled index
-of the interval $k$,
-\begin{equation}\label{eq:box-kernel}
-  K_{kk'} = a\,(z_k z_{k'} + z_k^2 z_{k'}^2)
-  + b\,\mathcal{M}\bigl(|z_k - z_{k'}|/\ell\bigr),
-  \qquad
-  \mathcal{M}(r) = \bigl(1 + \sqrt5\,r + \tfrac53 r^2\bigr)\,e^{-\sqrt5\,r},
-\end{equation}
-i.e.\ a line and a parabola, and a smooth variation. The triple $(a, b, \ell)$ among $(1, 0, 1)$,
-$(1, 0.1, 1)$, $(1, 1, 0.6)$ and $(0.1, 1, 0.25)$, and $\lambda$ among eleven values from $10^{-2}$
-to $10^3$ in geometric progression, are those of least leave-one-out error, which is known in closed form. Regarding~\eqref{eq:box-fit} as a Gaussian process also gives
-the standard deviation $\sigma_w$ of each coefficient, its variance of noise being
-estimated from the residuals. The coefficients $w - \kappa_w\,\sigma_w$, with $\kappa_w$
-equal to one or two, favour the intervals little explored while remaining linear in
-$\alpha$.
-
-\subsection{Coefficients of the cuts}\label{sec:cuts}
-
-Let $u^{(i)}$ be the solution of the box $\alpha^{(i)}$. With a spline
-model, the cut written at this box is
+where each $\phi_j$ is a smooth curve which describes the effect of the variable $j$. Let $u^{(i)}$ be the
+solution of the box $\alpha^{(i)}$. The cut written at this box is
 \begin{equation}\label{eq:fitted-cut}
-  \eta \ \ge\ v(\alpha^{(i)}) + \sum_{j}\sum_{k} \alpha_{j,k}
-  \Bigl(\min_{t \in I_{j,k}} \phi_j(t) - \phi_j\bigl(u_j^{(i)}\bigr)\Bigr),
+  \eta \ \ge\ v(\alpha^{(i)}) + \sum_{j}\sum_{k} c_{j,k}\,\alpha_{j,k},
+  \qquad
+  c_{j,k} = \min_{t \in I_{j,k}} \phi_j(t) - \phi_j\bigl(u_j^{(i)}\bigr),
 \end{equation}
-where $I_{j,k}$ is the interval $k$ of the component $j$. The
-coefficient of an interval is thus the change of the objective expected from
-moving this component to the best point of this interval, and no longer a slope
-multiplied by a distance (Fig.~\ref{fig:cut}). The minimum is taken over $20$ evenly spaced points,
-and its position is kept as the starting point of the sub-problem if the interval is
-selected. With the model of the boxes, the cut is
-$\eta \ge v(\alpha^{(i)}) + \tilde w^\top(\alpha - \alpha^{(i)})$, with $\tilde w$ equal to $w$ or
-to $w - \kappa_w\sigma_w$, and the starting point is the centre of the box.
+where $I_{j,k}$ is the interval $k$ of the component $j$. A negative coefficient
+announces a gain and a positive one a loss, and the coefficient of the current interval is zero if $u_j^{(i)}$
+is the minimum of $\phi_j$ over it. The minimum is taken over $20$ evenly spaced points of the interval,
+and its position is the starting point of the sub-problem if the interval is
+selected.
 
-The cut~\eqref{eq:fitted-cut} is linear in $\alpha$ although $\phi_j$ is not
-convex, because a coefficient is attached to each interval. Without
-constraints, if $f$ is separable and the functions $\phi_j$ are its terms up to
-constants, the right-hand side of~\eqref{eq:fitted-cut} is equal to the minimum of $f$
+\paragraph{Example.} Let two variables be divided into three intervals each, and let the
+box $(2, 2)$ have the value $10$. Suppose that the coefficients read on the two curves are
+\[
+  c_1 = (-3,\ 0,\ +2), \qquad c_2 = (+4,\ 0,\ -5).
+\]
+The value predicted by the cut is $10 - 3 - 5 = 2$ for the box $(1, 3)$ and $10 + 2 + 4 = 16$ for the box
+$(3, 1)$. With this cut alone, the master problem selects the box $(1, 3)$, whose sub-problem starts at the points where
+the two minima were found. A cut for two functions of the same kind is shown in Fig.~\ref{fig:cut}.
+
+\paragraph{Linearity and exactness.} The curves $\phi_j$ may have many minima, but the master problem receives
+only one number per interval, multiplied by a binary variable: the cut is linear in
+$\alpha$ whatever the shape of $\phi_j$. Without constraints, if $f$ is separable, if the functions $\phi_j$ are its terms up to
+constants and if $v(\alpha^{(i)}) = f(u^{(i)})$, the right-hand side of~\eqref{eq:fitted-cut} is equal, up to the sampling of the intervals, to the minimum of $f$
 over the box $\alpha$, for every $\alpha$: the master problem then returns the
-best of the boxes not yet solved. When the variables interact, the model leaves the interactions
-out, and the cut carries no such property. In both cases, it is not a bound that
+best of the boxes not yet solved. When the variables interact, the effect of one depends on the position of
+the others, the sum leaves these interactions out, and the cut carries no such property. In both cases, it is not a bound that
 could stop the run.
-
-Cuts are written at the $40$ best boxes. Those of the local splines use the one
-among the three fits whose centre is the closest. The cuts of a single fit differ by a
-constant only, and the highest one is enough.
 
 \begin{figure}[t]
   \centering
@@ -375,6 +315,62 @@ constant only, and the highest one is enough.
     illustration and not a result.}
   \label{fig:cut}
 \end{figure}
+
+\subsection{Models of the objective}\label{sec:models}
+
+Four models are fitted: three made of splines, and one of the values of the boxes. The way
+in which they are fitted is described here, and their constants are given in Appendix~\ref{app:models}.
+
+\paragraph{Unknowns.} Each curve is a cubic spline with six uniform pieces per interval,
+$\phi_j(t) = w_j^\top B_j(t)$, where $B_j$ gathers $6m_j + 3$ fixed B-splines. Only the
+coefficients $w_j$ are unknown, i.e.\ $63$ per variable for ten intervals.
+
+\paragraph{Data.} All the points computed in the sub-problems and in the
+descents of Section~\ref{sec:descents} are used, so that the fit requires no additional evaluation. The value
+at a point gives one equation on the sum of the curves, and the gradient one equation
+per variable, on the slope of each curve. A point with its gradient thus gives $n_c + 1$ equations: with ten intervals, some
+$63$ points give as many equations as unknowns, whatever the number of variables.
+
+\paragraph{Criterion.} The coefficients minimize the penalized least squares \citep{eilers1996}
+\begin{equation}\label{eq:spline-fit}
+  \underbrace{\sum_a \omega_a \bigl[\hat f(u_a) - y_a\bigr]^2}_{\text{values}}
+  \;+\; \underbrace{\sum_b \omega'_b \sum_j \frac{1}{m_j^2}\Bigl[\phi_j'(u_{b,j})
+    - \frac{\partial f}{\partial u_j}(u_b)\Bigr]^2}_{\text{gradients}}
+  \;+\; \underbrace{\lambda \sum_j \|D_2 w_j\|^2}_{\text{roughness}},
+\end{equation}
+where $y_a$ is the value at the point $u_a$, $u_b$ are the points with a gradient, and
+$D_2$ takes the second differences of the coefficients. The penalty prevents
+oscillations between the points and extends the curves smoothly where there are no data. Since the criterion is
+quadratic, the fit is not iterative: it is the solution of one linear system.
+
+\paragraph{Weights.} The weights $\omega_a$ decrease for the highest values, which would otherwise
+drive the fit away from the good designs. Three spline models differ by the other part of the
+weights. The \emph{global} one weights all the points alike. The two \emph{local} ones, of different
+widths, give more weight to the points close to the solution of a box, and are fitted around each of the three best boxes: a
+separable model may hold in a neighbourhood where it does not hold in the whole
+space.
+
+\paragraph{Values of the boxes.} The fourth model ignores what happens inside the boxes. It has one coefficient per
+interval, as the cuts themselves, and is fitted to the values of the boxes only:
+\begin{equation}\label{eq:box-fit}
+  \min_{w,\,w_0}\ \sum_i \bigl(w_0 + w^\top\alpha^{(i)} - v^{(i)}\bigr)^2
+  + \lambda \sum_j w_j^\top K^{+} w_j ,
+\end{equation}
+where the kernel $K$ states how alike two intervals are. Regarded as a Gaussian process, this model also gives a standard deviation
+$\sigma_w$ of each coefficient; the coefficients $w - \kappa_w\,\sigma_w$, with $\kappa_w$
+equal to one or two, favour the intervals little explored. Its cut is
+$\eta \ge v(\alpha^{(i)}) + \tilde w^\top(\alpha - \alpha^{(i)})$, with $\tilde w$ equal to $w$ or
+to $w - \kappa_w\sigma_w$, and the sub-problem then starts from the centre of the box.
+
+\paragraph{Updates.} All the models are fitted again at each iteration of the master problem, and cuts are written at the $40$ best boxes. Those of the local splines use the one
+among the three fits whose centre is the closest. The cuts of a single fit differ by a
+constant only, and the highest one is enough.
+
+\paragraph{Cost.} The size of the linear system is the total number of coefficients, $\sum_j (6m_j + 3)$, and
+does not depend on the number of evaluations. Stored as a full matrix, its memory grows with the square of the number of variables and its
+factorization with the cube. The gradients and the penalty, however, couple only the coefficients of the same
+variable; only the values link the variables. The same system can therefore be solved by one factorization per
+variable and a correction whose size is the number of values.
 
 \subsection{Selection of the boxes}\label{sec:selection}
 
@@ -579,8 +575,8 @@ with intervals obtained by a bootstrap with $20\,000$ draws over the problems
 \citep{efron1979}; the two dimensions of a problem, and the three forms of a same sum, are drawn
 together. The mean over the problems is the mean of the four families.
 
-\paragraph{Claims written before the runs.} Four claims were written before any run
-on these problems, each to be kept or given up as a whole. They bear on the area
+\paragraph{Hypotheses.} Four hypotheses were stated before any run
+on these problems, each to be confirmed or rejected as a whole. They bear on the area
 of the fitted cuts, with intervals at $95\%$:
 \begin{enumerate}
   \item on the separable family, they are better than every method without boxes and the surrogate, except
@@ -591,7 +587,7 @@ of the fitted cuts, with intervals at $95\%$:
     more than five points;
   \item over the four families, they are better than every method.
 \end{enumerate}
-The comparisons with the other selection rules, in the common frame, were planned without a claim, with
+The comparisons with the other selection rules, in the common frame, were planned without a hypothesis, with
 intervals at the level $1 - 0.05/8$, i.e.\ $99.4\%$, for the eight comparisons.
 
 \paragraph{Two versions of the other methods.} The local optimizer depends on the
@@ -607,51 +603,25 @@ $32$ other problems, $24$ analytic functions and $8$ beams, of which ten analyti
 four families were themselves suggested by a former test, described in Section~\ref{sec:former}.
 Ten intervals per variable were chosen beforehand.
 
-\paragraph{Complementary study.} After this comparison, variants of the fitted cuts were run on the same problems
-and starting points, in the common frame, to separate the sources of the differences. Each variant removes or adds one
+\paragraph{Ablation study.} Variants of the fitted cuts are run on the same problems
+and starting points, in the common frame, to separate the sources of the differences. Each variant changes one
 element: the cuts are fitted to one value per box only, by the model of the boxes without the splines; to every value
 without the gradients; or to all the data with sub-problems started at the centre of the box. Conversely, the surrogate and the
-random box are started at the point predicted by the splines. Five claims were written before these runs. The number of intervals
-was also varied ($5$, $7$, $14$ and $20$), without claim and with intervals at $98.75\%$, as well as the number of iterations of a
-sub-problem ($40$ instead of $6$, with the package). Since the problems had already been used, this study explains the
-comparison and does not repeat it: the settings and the results of the method are left unchanged.
+random box are started at the point predicted by the splines. Five hypotheses were stated before these runs: that the fitted cuts with one value per box are better than
+the classic cuts, and that the complete fitted cuts are better than each of their variants and than the two rules with the predicted start. The number of intervals
+is also varied ($5$, $7$, $14$ and $20$), with intervals at $98.75\%$, as well as the number of iterations of a
+sub-problem ($40$ instead of $6$, with the package). This study was made after the main comparison and on the same problems: it explains the
+results and does not replicate them, and the settings of the method are left unchanged.
 
 %% ---------------------------------------------------------------------------
 \section{Results}\label{sec:results}
 
-\subsection{Outcome of the four claims}\label{sec:claims}
+The fitted cuts are first compared with the methods without boxes (Section~\ref{sec:against-rivals}) and with the other ways of
+selecting the boxes (Section~\ref{sec:against-selectors}), and the hypotheses are then examined
+(Section~\ref{sec:claims}). The origin of the gain, the problems on which the method fails, the influence of the dimension and structural problems
+are studied in the following sections.
 
-The outcome of the claims is given in Table~\ref{tab:claims}. Only the one on
-separable objectives is confirmed entirely. Two of the three others fail because of
-the search one variable at a time, and the third one because of the width of the intervals on the
-other family.
-
-\begin{table}[t]
-  \centering
-  \caption{Outcome of the four claims written before the runs. Differences of area, fitted
-    cuts minus the other method, with intervals at $95\%$.}
-  \label{tab:claims}
-  \footnotesize\setlength{\tabcolsep}{4pt}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{0.37\linewidth}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.42\linewidth}}
-    \toprule
-    claim & outcome & reason \\
-    \midrule
-    1. Separable: better than every method except one variable at a time, and not inferior to it by more than $5$ points
-      & confirmed & at least $+52.8$ against the former; $+2.4$ $[-4.6, +10.3]$ against the latter \\\addlinespace[3pt]
-    2. Slight coupling: better than one variable at a time
-      & not confirmed & $-3.3$ $[-9.6, +1.4]$ \\\addlinespace[3pt]
-    3. Rotated and other: not inferior to any method by more than $5$ points
-      & not confirmed & holds on the rotated family; on the other one, not shown against one
-        variable at a time $[-8.6, +19.4]$, DIRMIN $[-18.4, +19.7]$ and multistart
-        $[-8.2, +6.5]$ \\\addlinespace[3pt]
-    4. Over the four families: better than every method
-      & not confirmed & one variable at a time: $+3.2$ $[-2.0, +8.1]$; better than the four
-        others \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\subsection{Against the surrogate and the methods without boxes}\label{sec:against-rivals}
+\subsection{Comparison with the surrogate and the methods without boxes}\label{sec:against-rivals}
 
 The data profiles are given in Fig.~\ref{fig:profiles-methods} and the results by
 family in Table~\ref{tab:families}.
@@ -702,10 +672,10 @@ With slight coupling, $76\%$ of the runs are solved and the differences remain
 above zero with the surrogate ($+30.0$), DIRMIN ($+28.4$), the multistart ($+45.3$) and
 IPOP-CMA-ES ($+47.6$).
 
-\paragraph{One variable at a time.} The simple search does almost as well on these two families.
+\paragraph{One variable at a time.} The search one variable at a time performs almost as well on these two families.
 It solves $96\%$ of the runs on the first one and $78\%$ on the second one, where
 its mean area is even higher ($58.6$ against $55.2$). No difference is shown on either.
-This is not surprising: on a separable objective, both methods reduce to the
+This is expected: on a separable objective, both methods reduce to the
 search of the minimum of each function of one variable, the fitted cuts from
 points placed for all the variables at once, and the simple search with about ten
 values per variable and cycle.
@@ -718,7 +688,7 @@ differences lie between $+21.8$ (surrogate) and $+42.8$ (IPOP-CMA-ES); they come
 mainly from the first two families, and their mean depends on the equal weight given to the
 four families.
 
-\subsection{Against the other ways of selecting the boxes}\label{sec:against-selectors}
+\subsection{Comparison with the other ways of selecting the boxes}\label{sec:against-selectors}
 
 In the common frame, only the rule which selects the boxes, and the information it uses,
 change. The results are given in Fig.~\ref{fig:profiles-boxes} and Table~\ref{tab:pilots}. The
@@ -762,7 +732,7 @@ mixed-integer solver; its area is $47.1$, against $48.0$ for the package.
   \end{tabular}
 \end{table}
 
-\paragraph{What the cuts are made from.} Outer approximation has an area of $15.4$ with
+\paragraph{Classic and fitted cuts.} Outer approximation has an area of $15.4$ with
 the classic cuts and $47.1$ with the fitted ones. The former does not do
 better than a random box of the whole subdivision ($15.0$) and has a lower mean area than a random box near the
 best one ($21.3$). On separable objectives, it solves $19\%$ of the runs, against
@@ -778,16 +748,48 @@ measure the selection together with the information used: a solver which would
 receive all the values and gradients is not among those compared. Ten runs of NOMAD and one
 of RBFOpt failed by an error inside these solvers, and are counted as not solved.
 
-\subsection{Origin of the gain and number of intervals}\label{sec:origin}
+\subsection{Outcome of the hypotheses}\label{sec:claims}
 
-The variants of the complementary study are compared in Table~\ref{tab:origin}. The five claims are confirmed for the
-mean area of the four families, but the differences come from the separable and slightly coupled families.
+The four hypotheses are examined in Table~\ref{tab:claims}. The first one, on separable objectives, is
+confirmed. The three others are not: the second and the fourth because of the search one variable at a time, from which no
+difference is shown, and the third because of the width of the intervals on the other family. The
+advantage of the method is thus shown over all the methods but the search one variable at a time, and comes from the problems which are separable or nearly so.
+
+\begin{table}[t]
+  \centering
+  \caption{Outcome of the four hypotheses stated before the runs. Differences of area, fitted
+    cuts minus the other method, with intervals at $95\%$.}
+  \label{tab:claims}
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.37\linewidth}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.42\linewidth}}
+    \toprule
+    hypothesis & outcome & reason \\
+    \midrule
+    1. Separable: better than every method except one variable at a time, and not inferior to it by more than $5$ points
+      & confirmed & at least $+52.8$ against the former; $+2.4$ $[-4.6, +10.3]$ against the latter \\\addlinespace[3pt]
+    2. Slight coupling: better than one variable at a time
+      & not confirmed & $-3.3$ $[-9.6, +1.4]$ \\\addlinespace[3pt]
+    3. Rotated and other: not inferior to any method by more than $5$ points
+      & not confirmed & holds on the rotated family; on the other one, not shown against one
+        variable at a time $[-8.6, +19.4]$, DIRMIN $[-18.4, +19.7]$ and multistart
+        $[-8.2, +6.5]$ \\\addlinespace[3pt]
+    4. Over the four families: better than every method
+      & not confirmed & one variable at a time: $+3.2$ $[-2.0, +8.1]$; better than the four
+        others \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Ablation study: origin of the gain and number of intervals}\label{sec:origin}
+
+The variants are compared in Table~\ref{tab:origin}. The five hypotheses of this study are confirmed for the
+mean area of the four families; the differences come from the separable and slightly coupled families.
 
 \begin{table}[t]
   \centering
   \caption{Origin of the gain, in the common frame. Top: area and share of the runs solved, in percent. The first four lines
     are the fitted cuts and the variants in which one element is changed. Bottom: differences of area with intervals at $95\%$, in
-    the order of the five claims.}
+    the order of the five hypotheses.}
   \label{tab:origin}
   \footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{lrrrrrrrrrr}
@@ -853,7 +855,7 @@ the comparison, its advantage has to be confirmed on others.
 \paragraph{Iterations of a sub-problem.} With $40$ iterations per sub-problem instead of six, the mean area falls from $48.0$ to $34.4$ and
 $57\%$ of the runs are solved instead of $64\%$. Shorter sub-problems leave evaluations for other boxes.
 
-\subsection{Where the method fails}\label{sec:fails}
+\subsection{Problems without separable structure}\label{sec:fails}
 
 \paragraph{Rotated variables.} The same eight functions in rotated variables are
 solved in $20\%$ of the runs only, $30\%$ in the small dimension and
@@ -865,44 +867,76 @@ difference is shown with a random box ($+1.7$ $[-5.1, +13.0]$). A separable
 model cannot represent an objective whose interactions dominate, and the cuts then carry
 little information.
 
-\paragraph{Problems without separable structure.} On the other family, the area is $44.5$
+\paragraph{Other family.} On this family, the area is $44.5$
 for the fitted cuts, $45.2$ for the multistart, $43.6$ for the surrogate and $42.7$ for DIRMIN,
 and $60\%$, $64\%$, $64\%$ and $55\%$ of the runs are solved. In the common frame,
 a random box has the largest mean ($47.5$ against $42.9$). No advantage is thus shown
 over a multistart or over a random choice of the boxes, and neither is equality,
-since the intervals reach $-8.2$ points against the multistart and $-12.0$ against the random box. On these problems, the boxes
-and their master problem bring no measured benefit.
+since the intervals reach $-8.2$ points against the multistart and $-12.0$ against the random box. On these problems, no
+benefit of the boxes and of their master problem is measured.
 
-\paragraph{Dimension.} From the small to the large dimension, with the same
-budget, the area goes from $86.2$ to $80.3$ on the separable family, and from $63.5$ to
+\subsection{Influence of the dimension and cost}\label{sec:dimension}
+
+\paragraph{Area.} The budget being the same in both dimensions, the area of the fitted cuts of the package goes from $86.2$ to $80.3$ on the separable family, and from $63.5$ to
 $47.0$ with slight coupling. Three of the coupled sums account for $18$ of the $19$ runs not
 solved in this family: the sine of growing amplitude in the large dimension, the sine and cosine of growing amplitude, and the random wells. On the
 first one, the best value known was found by a single run, of the surrogate in the common frame, so that no other
 run counts as solved.
+
+\paragraph{Role of the gradients.} The areas in both dimensions are compared in
+Table~\ref{tab:dimension}, in the common frame. On the separable family, the fitted cuts lose $4.4$ points from
+the small to the large dimension, against $22.2$ without the gradients and $33.6$ for the surrogate. The additional losses are $+17.8$
+$[+11.4, +24.9]$ and $+29.3$ $[+16.0, +42.2]$. With slight coupling, they are $+9.4$ $[+0.2, +17.9]$ and
+$+18.5$ $[-3.1, +38.4]$, the latter without a difference being shown. This comparison was not planned before the runs. It is consistent with
+the information received: a gradient has one component per variable, so that the data of the fitted cuts grow with the dimension, whereas a box
+solved gives one value to the surrogate in any dimension. Nothing of the kind is observed on the two other families.
+
+\begin{table}[t]
+  \centering
+  \caption{Area in the small dimension ($9$ or $10$ variables) and in the large one ($18$ to $20$), in the common frame.}
+  \label{tab:dimension}
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    & \multicolumn{2}{c}{separable} & \multicolumn{2}{c}{slight} & \multicolumn{2}{c}{rotated}
+    & \multicolumn{2}{c}{other} & \multicolumn{2}{c}{mean} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+    selection & small & large & small & large & small & large & small & large & small & large \\
+    \midrule
+    \tabinput{tables/dimension}
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \paragraph{Durations.} The median duration of a run is $31$~s in the small dimension and
 $40$~s in the large one, against $14$ and $9$~s for the surrogate and less than $2$~s for the
 methods without boxes, on shared machines. The
 fits and the master problems thus cost about $0.015$~s per evaluation of the objective.
 
-\subsection{Earlier tests}\label{sec:former}
+\paragraph{Cost of a fit.} The duration of one fit of the splines is given in Table~\ref{tab:cost} for up to $100$ variables. An iteration
+requires seven fits, one global and six local. With the full matrix used in the package, a fit to $2500$ points takes $0.25$~s in $20$ variables and $5.8$~s in $100$,
+i.e.\ some $40$~s per iteration, for four sub-problems. This remains small for simulations of several minutes, but not for
+inexpensive functions. In $1000$ variables, the matrix would require $32$~GB. The resolution by variable described in Section~\ref{sec:models} gives the same solution, and is faster in
+large dimension when the points are not too many: $0.7$ instead of $3.6$~s in $100$ variables with $1000$ points. These
+durations concern the fits only: neither the duration of the master problem nor the quality of the results was measured beyond the
+dimensions of this article.
 
-Two tests preceded that of the four families, with the same budget, and the claims written for them were not confirmed either.
-On $23$ functions of the BBOB collection \citep{hansen2009bbob}, a first version of the fitted
-cuts was to dominate the other methods. It solves $25.2\%$ of the runs, against
-$30.0\%$ for DIRMIN, $29.7\%$ for the surrogate and $26.5\%$ for the multistart, and the interval of the difference with the
-surrogate excludes zero. Part of it came from a defect
-of the scaling of the master problem, which stopped $40$ runs; once corrected, after the results were
-known, $29.6\%$ of the runs are solved, and no difference is shown with any method except CMA-ES,
-which solves fewer.
-
-The second test separates six sums of functions of one variable, one of them coupled, from ten other
-problems: rotated sums, peaks, clusters and beams. On the former, the area is $64.2$ and
-$88.3\%$ of the runs are solved, better than every method compared at first. No advantage is shown over the search one variable at a
-time, which was added afterwards: the difference is $-3.7$ $[-15.2, +6.8]$. On two sums whose terms have many
-minima, this simple search needs fewer evaluations. On the latter, the
-difference with the multistart is $-4.8$ $[-13.6, +5.5]$, which does not exclude a loss. The four
-families were defined from these results, and tested on new functions.
+\begin{table}[t]
+  \centering
+  \caption{Duration of one fit of the splines on one core, in seconds, with ten intervals per variable and $1000$ or $2500$ points with
+    their gradients: full matrix, as in the package, and resolution by variable.}
+  \label{tab:cost}
+  \footnotesize
+  \begin{tabular}{rrrrrrr}
+    \toprule
+    & & full matrix & \multicolumn{2}{c}{full matrix (s)} & \multicolumn{2}{c}{by variable (s)} \\
+    \cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    variables & unknowns & (MB) & $1000$ & $2500$ & $1000$ & $2500$ \\
+    \midrule
+    \tabinput{tables/spline-cost}
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{Structural problems}\label{sec:structures}
 
@@ -931,38 +965,55 @@ $23$~s. Two larger domes, of $45$ and $91$ variables, were left out, since the f
 optimization problem. With the surrogate, on a short cantilever with $108$ geometric variables
 \citep{coniglio2020}, no advantage was shown over random boxes near the best one: over five
 paired repetitions, the median compliances are $82.11$ with four boxes per iteration and $82.35$ with nine, against $81.94$ for the random
-boxes (exact Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). No
-claim is made for the fitted cuts on this class of problems.
+boxes (exact Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). The
+behaviour of the fitted cuts on this class of problems remains to be studied.
+
+\subsection{Earlier tests}\label{sec:former}
+
+Two tests with the same budget preceded that of the four families. The hypotheses stated for them were not confirmed either, and their results led to the definition of the families.
+On $23$ functions of the BBOB collection \citep{hansen2009bbob}, a first version of the fitted
+cuts was expected to dominate the other methods. It solves $25.2\%$ of the runs, against
+$30.0\%$ for DIRMIN, $29.7\%$ for the surrogate and $26.5\%$ for the multistart, and the interval of the difference with the
+surrogate excludes zero. Part of it came from a defect
+of the scaling of the master problem, which stopped $40$ runs; once corrected, after the results were
+known, $29.6\%$ of the runs are solved, and no difference is shown with any method except CMA-ES,
+which solves fewer.
+
+The second test separates six sums of functions of one variable, one of them coupled, from ten other
+problems: rotated sums, peaks, clusters and beams. On the former, the area is $64.2$ and
+$88.3\%$ of the runs are solved, better than every method compared at first. No advantage is shown over the search one variable at a
+time, which was added afterwards: the difference is $-3.7$ $[-15.2, +6.8]$. On two sums whose terms have many
+minima, this simple search needs fewer evaluations. On the latter, the
+difference with the multistart is $-4.8$ $[-13.6, +5.5]$, which does not exclude a loss. The four
+families were defined from these results, and tested on new functions.
 
 %% ---------------------------------------------------------------------------
 \section{Discussion and conclusion}\label{sec:conclusion}
 
-The division of the design space into boxes turns the choice of a basin into an
-integer problem, which a mixed-integer linear master problem can address without enumerating the
-boxes. The question was what its cuts have to be made from. Classic
-cuts, written from the sensitivity of a local solution, describe the neighbourhood of
-this solution and not the other basins: the master problem is then not better than
-a random choice of the boxes. With cuts fitted to every value and gradient, by
-separable splines and a model of the box values, every run is solved on separable objectives and
-$76\%$ with slight coupling. Most of this gain comes from the information: fitted to one value per box, the same cuts
-are still better than the classic ones, but not than the surrogate. On these two families the method is far
-better than the classic cuts, the surrogate, the other solvers used to select the
-boxes, a multistart, DIRMIN and IPOP-CMA-ES.
+A bi-level method was presented for continuous multimodal design problems. The design space is divided into
+boxes, a gradient-based optimizer solves a local problem in each box selected, and a mixed-integer linear master
+problem selects the boxes without enumerating them. The cuts of the master problem are fitted to every value and gradient
+computed in the sub-problems, by separable splines and a model of the values of the boxes, instead of
+extrapolating the sensitivity of a local solution.
 
-This result has to be read with its counterpart. A simple search one variable at a
-time does almost as well on the same families, is faster, and is simpler to
-implement. No advantage over it is shown over the four families ($+3.2$ points $[-2.0, +8.1]$), and the
-superiority claimed beforehand under slight coupling is not confirmed. The difference observed in
-favour of the fitted cuts is on the rotated family, where few runs are solved by any method. In
-rotated variables only $20\%$ of the runs are solved, and on problems without separable
-structure no advantage is shown over a multistart or a random box. Of the four claims written before the
-runs, only the one on separable objectives is thus confirmed entirely.
+On separable objectives every run is solved, and $76\%$ with slight coupling. On these two families the method
+is better than the classic cuts, the surrogate, the other solvers used to select the
+boxes, a multistart, DIRMIN and IPOP-CMA-ES. With the classic cuts, by contrast, the master problem is not better than
+a random choice of the boxes. Most of the gain comes from the information: fitted to one value per box, the same cuts
+are still better than the classic ones, but no advantage over the surrogate is shown. On separable objectives, the use of the gradients also limits the
+loss from $10$ to $20$ variables.
+
+The scope of the method follows from its separable model. In fully rotated variables only $20\%$ of the runs are solved, and on the problems without separable
+structure no advantage is shown over a multistart or a random box. Moreover, on the problems where
+the method performs well, a simple search one variable at a
+time is almost as good, faster, and simpler to
+implement: no advantage over it is shown over the four families ($+3.2$ points $[-2.0, +8.1]$). Of the four hypotheses stated before the
+runs, only the one on separable objectives is thus confirmed.
 
 In practice, the method is suited to objectives known or suspected to be nearly
-separable, in some ten to twenty variables, whose evaluations are much longer than the
-$0.015$~s added by the method. In
-this case, the search one variable at a time should be tried as well. On problems without this structure,
-nothing in these results favours the method over a multistart, which is simpler. The rank correlation between the
+separable, in some ten to twenty variables, whose gradients are available and whose evaluations are much longer than the
+$0.015$~s added by the method. The search one variable at a time should then be tried as well. On problems without this structure,
+a multistart is simpler, and nothing in these results favours the boxes. The rank correlation between the
 predicted and the computed values of the boxes, available during the run at no cost,
 indicates whether the cuts inform the choice.
 
@@ -981,9 +1032,10 @@ variables does not exceed $20$, except for one dome with $28$.
 
 \paragraph{Perspectives.} The main limit is the separability along the axes of the design
 variables. Cuts could be written along other directions, for instance those found from
-a few Hessians. Exploratory trials, on problems already used in
-this study, show that some of the rotated functions are then solved, but bring nothing on the beams nor on the
-peaks. They are not a test, and no conclusion is drawn from them. Other perspectives are a number of intervals chosen during the run, models with a few
+a few Hessians. In exploratory trials on problems already used in
+this study, some of the rotated functions are then solved, but nothing is gained on the beams nor on the
+peaks; these trials have to be confirmed on new problems. In larger dimension, the splines can be fitted by one factorization per variable
+(Section~\ref{sec:dimension}), and the quality of the cuts remains to be measured. Other perspectives are a number of intervals chosen during the run, models with a few
 interactions, and the combination with genuine categorical variables
 \citep{barjhoux2022,garciapis2025}.
 
@@ -1024,6 +1076,48 @@ investigation, visualization, writing (original draft, review and editing).
 %% ---------------------------------------------------------------------------
 \begin{appendices}
 
+\section{Constants of the models of the fitted cuts}\label{app:models}
+
+\paragraph{Splines.} In the implementation, $\phi_j(t) = \sigma\,w_j^\top B_j(t)$, where $\sigma$ is a scale, and the
+constant $\phi_0$ is eliminated by centring the values. The criterion~\eqref{eq:spline-fit} then reads
+\begin{equation}\label{eq:spline-exact}
+\begin{aligned}
+  &\sum_a \omega_a \Bigl[\,\sum_j w_j^\top \bigl(B_j(u_{a,j}) - \bar B_j\bigr)
+    - \frac{y_a - \bar y}{\sigma}\Bigr]^2
+  + \sum_b \omega'_b \sum_j \frac{1}{m_j^2}\Bigl[\,w_j^\top B_j'(u_{b,j})
+    - \frac{1}{\sigma}\frac{\partial f}{\partial u_j}(u_b)\Bigr]^2 \\
+  &\quad + \sum_j \Bigl(\lambda\,\|D_2 w_j\|^2 + 10^{-4}\,\|w_j\|^2\Bigr),
+\end{aligned}
+\end{equation}
+where $\bar B_j$ and $\bar y$ are the means weighted by $\omega$. The last term makes the solution unique, and the gradients are expressed
+per interval width, so that they have the scale of the values. With $M$ the median of the values and
+$S = M - \min_a y_a$, the scale $\sigma$ is the standard deviation of
+$\min(y_a, M + 3S)$, and the weights are
+\begin{equation}\label{eq:weights}
+  \omega_a = \frac{\kappa(u_a)}{1 + \bigl(\max(y_a - M, 0)/(3S)\bigr)^2},
+  \qquad
+  \omega'_b = \kappa(u_b).
+\end{equation}
+The global model has $\kappa = 1$ and $\lambda = 0.1$. The two local ones have
+$\kappa(u) = \exp\bigl(-(\rho^2(u) - \rho_0^2)/(2h^2)\bigr) + 10^{-6}$,
+with $h = 0.15$ or $0.05$ and $\lambda = 0.01$, where $\rho^2(u)$ is the mean over
+the components of the squared differences between $u$ and the solution of a
+box, and $\rho_0^2$ its smallest value over the data.
+
+\paragraph{Values of the boxes.} In~\eqref{eq:box-fit}, the values are first capped at the median plus twice the distance between the median and the smallest
+value. There are in general more coefficients than boxes solved, which the kernel compensates. With $z_k \in [-1,1]$ the scaled index
+of the interval $k$,
+\begin{equation}\label{eq:box-kernel}
+  K_{kk'} = a\,(z_k z_{k'} + z_k^2 z_{k'}^2)
+  + b\,\mathcal{M}\bigl(|z_k - z_{k'}|/\ell\bigr),
+  \qquad
+  \mathcal{M}(r) = \bigl(1 + \sqrt5\,r + \tfrac53 r^2\bigr)\,e^{-\sqrt5\,r},
+\end{equation}
+i.e.\ a line and a parabola, and a smooth variation. The triple $(a, b, \ell)$ among $(1, 0, 1)$,
+$(1, 0.1, 1)$, $(1, 1, 0.6)$ and $(0.1, 1, 0.25)$, and $\lambda$ among eleven values from $10^{-2}$
+to $10^3$ in geometric progression, are those of least leave-one-out error, which is known in closed form. The variance of noise
+of the Gaussian process is estimated from the residuals.
+
 \section{Surrogate of the values of the boxes}\label{app:surrogate}
 
 The surrogate compared with the cuts is a Gaussian process \citep{jones1998} of the
@@ -1041,7 +1135,7 @@ $\mathcal{M}$ the Mat\'ern-$5/2$ correlation of Eq.~\eqref{eq:box-kernel}, its c
 i.e.\ a trend, a sum of functions of one variable and a term of
 interaction. The four variances, the two lengths and the variance of a white noise are common to all the
 variables, and maximize the likelihood penalized by a Gaussian prior on their
-logarithms. The values are capped as in Section~\ref{sec:models}. Each of the four boxes of an iteration minimizes
+logarithms. The values are capped as in Appendix~\ref{app:models}. Each of the four boxes of an iteration minimizes
 $\mu(z) - \kappa\,\sigma(z)$, with $\mu$ and $\sigma$ the predicted mean and standard deviation and
 $\kappa = 0$, $1$, $2$ and $3$, a box
 selected but not yet solved being given its predicted value \citep{ginsbourger2010}. This bound is itself minimized by

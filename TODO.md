@@ -9,7 +9,7 @@
 
 # À faire
 
-État au 1er janvier 2027, 20 h 15 CET. « Code » désigne le dépôt
+État au 1er janvier 2027, 21 h 35 CET. « Code » désigne le dépôt
 `gemseo-box-subdivision`. Le papier présente maintenant l'approximation
 extérieure à coupes ajustées ; le surrogate est une méthode comparée.
 
@@ -38,7 +38,10 @@ extérieure à coupes ajustées ; le surrogate est une méthode comparée.
       antérieur les compare en 9 ou 10 variables (`PILOTS.md` du code).
 - [ ] Test de confirmation des coupes orientées (`feat/oriented-cuts`) sur des
       problèmes neufs : simple perspective dans le papier.
-- [ ] Dimensions supérieures à 20 variables.
+- [ ] Dimensions supérieures à 20 variables : seul le coût des ajustements est mesuré
+      (`scripts/spline_cost.py`), ni la qualité ni la durée du problème maître.
+- [ ] Ajustement des splines variable par variable dans le package, plus rapide en
+      grande dimension.
 
 ## 3. Code
 
