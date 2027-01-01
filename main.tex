@@ -158,7 +158,9 @@ The contributions are the following:
     separable objectives to problems without this structure, with four
     claims written before the runs (Sections~\ref{sec:protocol}
     and~\ref{sec:results}). One claim is confirmed entirely and three are given
-    up, which delimits the problems to which the method applies.
+    up, which delimits the problems to which the method applies;
+  \item a study of the origin of the gain, which separates the information put in the cuts, their form and
+    the start of the sub-problems (Section~\ref{sec:origin}).
 \end{itemize}
 The method is implemented as an open-source plugin of the GEMSEO library
 \citep{gallard2018,boxsubdivision}.
@@ -486,7 +488,7 @@ the boxes contains no random number.
 The implementation is the version 2.0.0 of the package \code{gemseo-box-subdivision}
 \citep{boxsubdivision}, a plugin of GEMSEO \citep{gallard2018} based on the Benders
 formulation of \code{gemseo-bilevel-outer-approximation} \citep{gemseobilevel}; it is
-selected by the setting \code{adaptive\_correction="fitted"}. The sub-problems and the
+its default method, also selected by the setting \code{adaptive\_correction="fitted"}. The sub-problems and the
 descents are solved by SLSQP \citep{kraft1988}, the latter with at most $1000$ iterations,
 and the master problems by HiGHS \citep{huangfu2018} through SciPy
 \citep{virtanen2020}. The constants given in this section are fixed in the code.
@@ -603,7 +605,16 @@ favours the methods compared with the fitted cuts, run with a single setting.
 $32$ other problems, $24$ analytic functions and $8$ beams, of which ten analytic ones are separable
 (Appendix~\ref{app:ablation}): the settings are thus partly drawn from problems with this structure. The
 four families were themselves suggested by a former test, described in Section~\ref{sec:former}.
-Ten intervals per variable were chosen beforehand, and no other number was tried on these problems.
+Ten intervals per variable were chosen beforehand.
+
+\paragraph{Complementary study.} After this comparison, variants of the fitted cuts were run on the same problems
+and starting points, in the common frame, to separate the sources of the differences. Each variant removes or adds one
+element: the cuts are fitted to one value per box only, by the model of the boxes without the splines; to every value
+without the gradients; or to all the data with sub-problems started at the centre of the box. Conversely, the surrogate and the
+random box are started at the point predicted by the splines. Five claims were written before these runs. The number of intervals
+was also varied ($5$, $7$, $14$ and $20$), without claim and with intervals at $98.75\%$, as well as the number of iterations of a
+sub-problem ($40$ instead of $6$, with the package). Since the problems had already been used, this study explains the
+comparison and does not repeat it: the settings and the results of the method are left unchanged.
 
 %% ---------------------------------------------------------------------------
 \section{Results}\label{sec:results}
@@ -756,7 +767,8 @@ the classic cuts and $47.1$ with the fitted ones. The former does not do
 better than a random box of the whole subdivision ($15.0$) and has a lower mean area than a random box near the
 best one ($21.3$). On separable objectives, it solves $19\%$ of the runs, against
 $100\%$ for the fitted cuts. The intervals, the initial boxes, the descents and the budget are the same: the gain comes from the cuts,
-together with the starting points that they provide and the absence of a trust region.
+together with the starting points that they provide and the absence of a trust region. The parts of these elements are separated in
+Section~\ref{sec:origin}.
 
 \paragraph{Other solvers.} On the separable family, on the slightly coupled one and on average, the
 fitted cuts are better than the eight other rules. The closest is the surrogate, whose difference is
@@ -765,6 +777,81 @@ close to a random box. As stated in Section~\ref{sec:selectors}, these differenc
 measure the selection together with the information used: a solver which would
 receive all the values and gradients is not among those compared. Ten runs of NOMAD and one
 of RBFOpt failed by an error inside these solvers, and are counted as not solved.
+
+\subsection{Origin of the gain and number of intervals}\label{sec:origin}
+
+The variants of the complementary study are compared in Table~\ref{tab:origin}. The five claims are confirmed for the
+mean area of the four families, but the differences come from the separable and slightly coupled families.
+
+\begin{table}[t]
+  \centering
+  \caption{Origin of the gain, in the common frame. Top: area and share of the runs solved, in percent. The first four lines
+    are the fitted cuts and the variants in which one element is changed. Bottom: differences of area with intervals at $95\%$, in
+    the order of the five claims.}
+  \label{tab:origin}
+  \footnotesize\setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    & \multicolumn{2}{c}{separable} & \multicolumn{2}{c}{slight} & \multicolumn{2}{c}{rotated}
+    & \multicolumn{2}{c}{other} & \multicolumn{2}{c}{mean} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+    variant & area & solved & area & solved & area & solved & area & solved & area & solved \\
+    \midrule
+    \tabinput{tables/origin}
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \scriptsize\setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    difference & separable & slight & rotated & other & mean \\
+    \midrule
+    \tabinput{tables/origin-differences}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Information and form.} With one value per box, as the other rules receive, the fitted cuts are better
+than the classic ones, by $9.0$ points $[+4.0, +13.7]$ on average: this part comes from the form of the cuts. Their
+area is then $24.4$, below that of the surrogate fitted to the same values ($28.1$), without a difference being shown
+($-3.7$ $[-7.8, +0.1]$). The use of every value and gradient brings $22.7$ points more, with
+the splines and the predicted start that it allows. The largest part of the gain thus comes from the information put in the cuts. The gradients
+account for $7.6$ points $[+5.5, +9.6]$, and the predicted start for $2.5$ $[+0.7, +4.7]$. The gain due to the information is
+obtained on the first two families; on the other one, the variant with one value per box does slightly better than the complete cuts ($+2.8$ $[+0.3, +5.3]$).
+
+\paragraph{Selection with the same start.} Started at the point predicted by the splines, the surrogate reaches an area of $29.7$ instead of
+$28.1$ and the random box $16.1$ instead of $15.0$, and no difference with the start at the centre is shown
+($+1.6$ $[-0.5, +3.9]$ and $+1.1$ $[-0.5, +3.2]$). The fitted cuts remain better than both, by $17.4$ $[+14.4, +20.5]$ and $31.0$
+$[+25.3, +37.0]$: the predicted start does not explain their advantage. On the rotated and other families, no
+difference is shown with either of them.
+
+\paragraph{Number of intervals.} The results with other numbers of intervals are given in Table~\ref{tab:intervals}. Ten is not the
+best number on these problems: with seven intervals, the mean area is $51.1$ instead of $47.1$, and the difference is above zero. With
+twenty it falls to $40.9$. Between five and fourteen, the area stays between $45.2$ and $51.1$, and the
+share of the runs solved between $63\%$ and $67\%$. The results of the article remain those obtained with ten; since seven was found on the problems of
+the comparison, its advantage has to be confirmed on others.
+
+\begin{table}[t]
+  \centering
+  \caption{Fitted cuts with other numbers of intervals per variable, in the common frame: area and share of the runs
+    solved, in percent, and difference of mean area with ten intervals, with its interval at $98.75\%$.}
+  \label{tab:intervals}
+  \scriptsize\setlength{\tabcolsep}{3pt}
+  \begin{tabular}{rrrrrrrrrrrc}
+    \toprule
+    & \multicolumn{2}{c}{separable} & \multicolumn{2}{c}{slight} & \multicolumn{2}{c}{rotated}
+    & \multicolumn{2}{c}{other} & \multicolumn{2}{c}{mean} & minus ten \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+    intervals & area & solved & area & solved & area & solved & area & solved & area & solved & area \\
+    \midrule
+    \tabinput{tables/intervals}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Iterations of a sub-problem.} With $40$ iterations per sub-problem instead of six, the mean area falls from $48.0$ to $34.4$ and
+$57\%$ of the runs are solved instead of $64\%$. Shorter sub-problems leave evaluations for other boxes.
 
 \subsection{Where the method fails}\label{sec:fails}
 
@@ -857,7 +944,8 @@ cuts, written from the sensitivity of a local solution, describe the neighbourho
 this solution and not the other basins: the master problem is then not better than
 a random choice of the boxes. With cuts fitted to every value and gradient, by
 separable splines and a model of the box values, every run is solved on separable objectives and
-$76\%$ with slight coupling. On these two families the method is far
+$76\%$ with slight coupling. Most of this gain comes from the information: fitted to one value per box, the same cuts
+are still better than the classic ones, but not than the surrogate. On these two families the method is far
 better than the classic cuts, the surrogate, the other solvers used to select the
 boxes, a multistart, DIRMIN and IPOP-CMA-ES.
 
@@ -881,13 +969,11 @@ indicates whether the cuts inform the choice.
 \paragraph{Limitations.}
 (i) The fitted cuts use every value and gradient, and start the sub-problems at the
 predicted point, whereas the other box-selection solvers receive one value per
-box: the share of the gain due to this information alone, and that due to the form of the
-cuts, are not separated.
+box. The largest part of the gain comes from this information: with one value per box, no advantage is shown over the surrogate.
 (ii) The settings were developed on problems which are partly separable, and the definition of
 the families follows from a former test.
-(iii) Ten intervals per variable were chosen beforehand, and the
-influence of this number on the fitted cuts was not measured. For the surrogate, it is strong
-(Appendix~\ref{app:masters}).
+(iii) Ten intervals per variable were chosen beforehand; seven do better on these problems, and no rule is given to choose
+this number.
 (iv) The intervals of Table~\ref{tab:families} rest on eight problems per family, and the number of
 variables does not exceed $20$, except for one dome with $28$.
 (v) Several recent Bayesian solvers for mixed variables are not in the comparison, because of their durations.

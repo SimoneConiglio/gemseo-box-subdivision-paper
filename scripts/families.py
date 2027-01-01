@@ -4,15 +4,18 @@
 """Make the tables and the data profiles of the comparison by families of problems.
 
 Usage: ``python scripts/families.py <code>/benchmarks/integrated``, where ``<code>`` is a
-clone of the code repository at the branch ``feat/integrated-cuts`` (commit ``ec237f0``).
+clone of the code repository at the branch ``feat/integrated-cuts`` (commit ``706dfab``).
 
 Read: ``families_main.jsonl.gz``, ``families_pilots.jsonl.gz`` (the runs) and ``families.py``
-(the problems, for their optimal values). No run is left out; a run missing from the files is one
+(the problems, for their optimal values); then ``families_origin.jsonl.gz``,
+``intervals_coarse.jsonl.gz``, ``intervals_fine.jsonl.gz`` and ``iterations.jsonl.gz``, the runs of
+``PROTOCOL4.md``, which do not change the reference values of the problems. No run is left out; a run missing from the files is one
 that failed, and counts as not solved with an area of 0. The measures, the version of SLSQP
 retained and the bootstrap are those of ``analyse_families.py`` of the same directory,
 written before the runs.
 
-Written: ``tables/families*.tex``, ``tables/pilots*.tex``, ``figures/profiles_*.pdf`` and
+Written: ``tables/families*.tex``, ``tables/pilots*.tex``, ``tables/origin*.tex``,
+``tables/intervals.tex``, ``figures/profiles_*.pdf`` and
 ``data/families.json``, which holds every number with more digits.
 """
 
@@ -59,6 +62,26 @@ PILOTS = {
     "cmawm": ("CMA-ES with margin", style.YELLOW, "-"),
     "nomad": ("NOMAD", style.PURPLE, (0, (1, 1))),
 }
+ORIGIN = {
+    "fitted": "fitted cuts",
+    "fitted-centre": "start at the centre",
+    "fitted-values": "values only, no gradient",
+    "fitted-boxes": "one value per box",
+    "classic": "classic cuts",
+    "gpseq": "surrogate",
+    "gpseq-start": "surrogate, predicted start",
+    "uniform": "random box",
+    "uniform-start": "random box, predicted start",
+}
+COMPARISONS = (
+    ("fitted-boxes", "classic"),
+    ("fitted", "fitted-boxes"),
+    ("fitted", "fitted-values"),
+    ("fitted", "fitted-centre"),
+    ("fitted", "gpseq-start"),
+    ("fitted", "uniform-start"),
+)
+INTERVALS = {"5": "fitted-m5", "7": "fitted-m7", "10": "fitted", "14": "fitted-m14", "20": "fitted-m20"}
 NAMES = {
     "sines": "two sines",
     "chirped": "sine of growing amplitude",
@@ -104,6 +127,11 @@ for name in ("families_main", "families_pilots"):
     with gzip.open(source / f"{name}.jsonl.gz", "rt") as file:
         rows += [json.loads(line) for line in file]
 
+later = []
+for name in ("families_origin", "intervals_coarse", "intervals_fine", "iterations"):
+    with gzip.open(source / f"{name}.jsonl.gz", "rt") as file:
+        later += [json.loads(line) for line in file]
+
 # The known optimal value, or else the best value of all the runs.
 best = collections.defaultdict(lambda: np.inf)
 for r in rows:
@@ -116,7 +144,7 @@ for name, n in best:
             best[name, n] = optimum
 
 calls: dict[str, dict] = collections.defaultdict(dict)
-for r in rows:
+for r in rows + later:
     value = best[r["p"], r["n"]]
     beam = r["p"].startswith("beam")
     target = value + (np.log(1.01) if beam else 1e-4 * max(1, abs(value)))
@@ -147,7 +175,8 @@ MEANS = {v: by_family(s) for v, s in SCORES.items()}
 
 def version_of(method: str) -> str:
     """Return the version of a method with the largest area, all families together."""
-    versions = [v for v in calls if v.split(":")[0].rstrip("0123456789") == method]
+    first_runs = {r["v"] for r in rows}
+    versions = [v for v in first_runs if v.split(":")[0].rstrip("0123456789") == method]
     return max(versions, key=lambda v: MEANS[v][-1, 0])
 
 
@@ -232,6 +261,46 @@ for table, methods, level in (
             for x in differences
         )
     )
+
+
+
+def cell(c: np.ndarray) -> str:
+    """Return a difference, in bold where its interval is above zero."""
+    text = f"{c[0, 0]:+.1f}".replace("-", "$-$").replace("+", "$+$")
+    return rf"\textbf{{{text}}}" if c[1, 0] > 0 else text
+
+
+# The origin of the gain and the number of intervals, in the common frame.
+lines = []
+for m, title in ORIGIN.items():
+    v = f"pilot-{m}:raw"
+    lines.append(" & ".join([title, *(f"{a:.1f} & {whole(s)}" for a, s in MEANS[v])]))
+    data["means"][f"origin:{m}"] = {"all": MEANS[v].round(3).tolist(), "runs": len(calls[v])}
+write("origin", lines)
+text = ""
+for ours, other in COMPARISONS:
+    d = difference(f"pilot-{ours}:raw", f"pilot-{other}:raw", 0.05)
+    data["differences"][f"origin:{ours}-{other}"] = d.round(3).tolist()
+    text += " & ".join([f"{ORIGIN[ours]} $-$ {ORIGIN[other]}", *map(cell, d)]) + " \\\\\n"
+    text += " & ".join(["", *(f"[{signed(c[1, 0])}, {signed(c[2, 0])}]" for c in d)])
+    text += " \\\\\\addlinespace[2pt]\n"
+(ROOT / "tables" / "origin-differences.tex").write_text(text)
+lines = []
+for count, m in INTERVALS.items():
+    v = f"pilot-{m}:raw"
+    cells = [f"{a:.1f} & {whole(s)}" for a, s in MEANS[v]]
+    if m == "fitted":
+        cells.append("")
+    else:
+        d = difference(v, "pilot-fitted:raw", 0.05 / 4)
+        data["differences"][f"intervals:{count}"] = d.round(3).tolist()
+        cells.append(f"{cell(d[-1])} [{signed(d[-1, 1, 0])}, {signed(d[-1, 2, 0])}]")
+    data["means"][f"intervals:{count}"] = {"all": MEANS[v].round(3).tolist(), "runs": len(calls[v])}
+    lines.append(" & ".join([count, *cells]))
+write("intervals", lines)
+d = difference("oa:raw", "oa40:raw", 0.05)
+data["differences"]["iterations:6-40"] = d.round(3).tolist()
+data["means"]["iterations:40"] = {"all": MEANS["oa40:raw"].round(3).tolist(), "runs": len(calls["oa40:raw"])}
 
 # The runs solved on each problem, for each dimension, of five.
 lines = []

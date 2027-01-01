@@ -9,7 +9,7 @@
 
 # À faire
 
-État au 1er janvier 2027, 16 h 15 CET. « Code » désigne le dépôt
+État au 1er janvier 2027, 20 h 15 CET. « Code » désigne le dépôt
 `gemseo-box-subdivision`. Le papier présente maintenant l'approximation
 extérieure à coupes ajustées ; le surrogate est une méthode comparée.
 
@@ -26,15 +26,14 @@ extérieure à coupes ajustées ; le surrogate est une méthode comparée.
 - [ ] Compiler avec `sn-jnl.cls` avant la soumission (contrôlé seulement avec la
       classe `article`).
 
-## 2. Résultats qui manquent (aucun n'a été lancé)
+## 2. Résultats qui manquent
 
 - [ ] Coupes ajustées sur un problème d'optimisation topologique (cantilever) :
       le papier dit qu'elles n'y ont pas été essayées.
-- [ ] Autres nombres d'intervalles que dix avec les coupes ajustées ; figure de
-      sensibilité à ajouter ensuite.
-- [ ] Part du gain due à l'information (toutes les valeurs et tous les gradients)
-      et part due à la forme des coupes : par exemple des coupes ajustées aux seules
-      valeurs des boîtes, ou un autre solveur nourri de toutes les données.
+- [x] Autres nombres d'intervalles que dix, et part du gain due à l'information et à
+      la forme des coupes : faits le 1er janvier 2027 (`PROTOCOL4.md` du code),
+      section « Origin of the gain and number of intervals » du papier.
+- [ ] Confirmer sur des problèmes neufs que sept intervalles font mieux que dix.
 - [ ] SMT et Casmopolitan sur les 32 problèmes : écartés pour leur durée. Un test
       antérieur les compare en 9 ou 10 variables (`PILOTS.md` du code).
 - [ ] Test de confirmation des coupes orientées (`feat/oriented-cuts`) sur des
