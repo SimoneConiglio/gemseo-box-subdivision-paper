@@ -36,8 +36,8 @@ extérieure à coupes ajustées ; le surrogate est une méthode comparée.
 - [ ] Confirmer sur des problèmes neufs que sept intervalles font mieux que dix.
 - [ ] SMT et Casmopolitan sur les 32 problèmes : écartés pour leur durée. Un test
       antérieur les compare en 9 ou 10 variables (`PILOTS.md` du code).
-- [ ] Test de confirmation des coupes orientées (`feat/oriented-cuts`) sur des
-      problèmes neufs : simple perspective dans le papier.
+- [x] Test des coupes orientées sur des problèmes neufs : fait (`PROTOCOL3.md` de la
+      branche `feat/oriented-cuts`), hors du papier, où elles restent une perspective.
 - [ ] Dimensions supérieures à 20 variables : seul le coût des ajustements est mesuré
       (`scripts/spline_cost.py`), ni la qualité ni la durée du problème maître.
 - [ ] Ajustement des splines variable par variable dans le package, plus rapide en
