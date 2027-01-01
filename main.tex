@@ -18,6 +18,7 @@
   \usepackage[authoryear,round]{natbib}
   \usepackage{authblk}
   \bibliographystyle{plainnat}
+  \setlength{\belowcaptionskip}{6pt}
   \providecommand{\backmatter}{}
   \providecommand{\bmhead}[1]{\paragraph*{#1}}
   \newcommand{\keywords}[1]{\par\medskip\noindent\textbf{Keywords:} #1}
@@ -43,6 +44,10 @@
 
 \usepackage{colortbl}
 \makeatletter\newcommand{\tabinput}[1]{\@@input #1.tex }\makeatother
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
 
 \begin{document}
 
@@ -362,7 +367,7 @@ constant only, and the highest one is enough.
     objective when one variable moves from the solution of the best box (grey band), global
     spline fitted to all the values and gradients, and coefficients of the
     ten intervals in the fitted cut~\eqref{eq:fitted-cut} and in the classic cut
-    of problem~\eqref{eq:master}, as changes of value. The ticks are the coordinates of the points computed.
+    of problem~\eqref{eq:master}, as changes of value. Values out of the range of the axis are not shown. The ticks are the coordinates of the points computed.
     Right: the boxes solved (black), the best one (filled), the box selected by the
     fitted cut (red) and the global minimum (star); the lowest values are the darkest. This is an
     illustration and not a result.}
@@ -468,7 +473,7 @@ the boxes contains no random number.
         boxes~\eqref{eq:box-fit}
       \For{each of the four probes}
         \State write its cuts at the $40$ best boxes
-          (Section~\ref{sec:selection}), correct and scale them
+          (Section~\ref{sec:cuts}), correct and scale them
         \State solve the master problem, excluding the boxes solved or already selected
       \EndFor
       \State solve the sub-problems of the four boxes, from the positions given by the
@@ -478,7 +483,7 @@ the boxes contains no random number.
   \end{algorithmic}
 \end{algorithm}
 
-The method is implemented in the package \code{gemseo-box-subdivision}, version 2.0.0
+The implementation is the version 2.0.0 of the package \code{gemseo-box-subdivision}
 \citep{boxsubdivision}, a plugin of GEMSEO \citep{gallard2018} based on the Benders
 formulation of \code{gemseo-bilevel-outer-approximation} \citep{gemseobilevel}; it is
 selected by the setting \code{adaptive\_correction="fitted"}. The sub-problems and the
@@ -486,7 +491,7 @@ descents are solved by SLSQP \citep{kraft1988}, the latter with at most $1000$ i
 and the master problems by HiGHS \citep{huangfu2018} through SciPy
 \citep{virtanen2020}. The constants given in this section are fixed in the code.
 The user chooses the number of intervals and the number of iterations of a sub-problem;
-ten and six are used in all the comparisons.
+ten and six are used in Section~\ref{sec:results}.
 
 %% ---------------------------------------------------------------------------
 \section{Compared methods}\label{sec:methods}
@@ -640,16 +645,15 @@ other family.
 The data profiles are given in Fig.~\ref{fig:profiles-methods} and the results by
 family in Table~\ref{tab:families}.
 
-\begin{figure}[p]
+\begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/profiles_methods.pdf}
   \caption{Share of the runs solved as a function of the number of evaluations, for the fitted cuts, the
-    surrogate and the methods without boxes: mean of the four families and each
-    family ($80$ runs per method).}
+    surrogate and the methods without boxes, in each family ($80$ runs per method).}
   \label{fig:profiles-methods}
 \end{figure}
 
-\begin{table}[p]
+\begin{table}[t]
   \centering
   \caption{Fitted cuts against the surrogate and the methods without boxes, by family. Top: area under the data
     profile, in percent, and share of the runs solved, in percent. Bottom: difference of
@@ -710,16 +714,15 @@ change. The results are given in Fig.~\ref{fig:profiles-boxes} and Table~\ref{ta
 fitted cuts are run there with the study version of the code, in which a local search replaces the
 mixed-integer solver; its area is $47.1$, against $48.0$ for the package.
 
-\begin{figure}[p]
+\begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/profiles_boxes.pdf}
   \caption{Share of the runs solved as a function of the number of evaluations, for the nine ways of
-    selecting the boxes in the common frame: mean of the four families and each
-    family ($80$ runs per method). Three solvers are in Table~\ref{tab:pilots} only.}
+    selecting the boxes in the common frame, in each family ($80$ runs per method).}
   \label{fig:profiles-boxes}
 \end{figure}
 
-\begin{table}[p]
+\begin{table}[t]
   \centering
   \caption{Fitted cuts against the other ways of selecting the boxes, in the common
     frame. Same quantities as in Table~\ref{tab:families}, with intervals at $99.4\%$. The other rules receive
@@ -748,12 +751,12 @@ mixed-integer solver; its area is $47.1$, against $48.0$ for the package.
   \end{tabular}
 \end{table}
 
-\paragraph{What the cuts are made from.} The same outer approximation has an area of
-$15.4$ with the classic cuts and $47.1$ with the fitted ones. The former does not do
+\paragraph{What the cuts are made from.} Outer approximation has an area of $15.4$ with
+the classic cuts and $47.1$ with the fitted ones. The former does not do
 better than a random box of the whole subdivision ($15.0$) and has a lower mean area than a random box near the
 best one ($21.3$). On separable objectives, it solves $19\%$ of the runs, against
-$100\%$ for the fitted cuts. Since the descents, the boxes and the budget are the same,
-the worth of the master problem comes from the content of its cuts.
+$100\%$ for the fitted cuts. The intervals, the initial boxes, the descents and the budget are the same: the gain comes from the cuts,
+together with the starting points that they provide and the absence of a trust region.
 
 \paragraph{Other solvers.} On the separable family, on the slightly coupled one and on average, the
 fitted cuts are better than the eight other rules. The closest is the surrogate, whose difference is
@@ -800,7 +803,8 @@ fits and the master problems thus cost about $0.015$~s per evaluation of the obj
 Two tests preceded that of the four families, with the same budget, and the claims written for them were not confirmed either.
 On $23$ functions of the BBOB collection \citep{hansen2009bbob}, a first version of the fitted
 cuts was to dominate the other methods. It solves $25.2\%$ of the runs, against
-$30.0\%$ for DIRMIN, $29.7\%$ for the surrogate and $26.5\%$ for the multistart. Part of it came from a defect
+$30.0\%$ for DIRMIN, $29.7\%$ for the surrogate and $26.5\%$ for the multistart, and the interval of the difference with the
+surrogate excludes zero. Part of it came from a defect
 of the scaling of the master problem, which stopped $40$ runs; once corrected, after the results were
 known, $29.6\%$ of the runs are solved, and no difference is shown with any method except CMA-ES,
 which solves fewer.
@@ -818,8 +822,9 @@ families were defined from these results, and tested on new functions.
 \paragraph{Beams.} The two beams of the other family are minimized for the dynamic compliance
 at a frequency above the first natural frequencies, where resonances create
 many minima. The fitted cuts solve $9$ runs of $20$, all on the clamped beam, the multistart $13$ and
-the search one variable at a time $9$. In the second test, on four other cases of beams, $24$ runs of $40$ are
-solved, against $28$ for the multistart and $24$ for the surrogate. In
+the search one variable at a time $9$. In the first earlier
+test, on other beams, $12$ runs of $20$ are solved, against $15$ for the multistart and the surrogate; in the second one,
+$24$ runs of $40$, against $28$ for the multistart and $24$ for the surrogate. In
 seven traced runs, the values predicted for the boxes are poorly ordered: the rank
 correlation between the predicted and computed values lies between $-0.50$ and $0.45$, against
 $0.88$ to $0.97$ on separable test functions. The
@@ -839,9 +844,8 @@ $23$~s. Two larger domes, of $45$ and $91$ variables, were left out, since the f
 optimization problem. With the surrogate, on a short cantilever with $108$ geometric variables
 \citep{coniglio2020}, no advantage was shown over random boxes near the best one: over five
 paired repetitions, the median compliances are $82.11$ with four boxes per iteration and $82.35$ with nine, against $81.94$ for the random
-boxes (exact Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). Given the results above, no gain is to be
-expected from separable cuts where the variables interact strongly, and no
-claim is made for this class of problems.
+boxes (exact Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). No
+claim is made for the fitted cuts on this class of problems.
 
 %% ---------------------------------------------------------------------------
 \section{Discussion and conclusion}\label{sec:conclusion}
@@ -869,8 +873,8 @@ runs, only the one on separable objectives is thus confirmed entirely.
 In practice, the method is suited to objectives known or suspected to be nearly
 separable, in some ten to twenty variables, whose evaluations are much longer than the
 $0.015$~s added by the method. In
-this case, the search one variable at a time should be tried as well. On a problem of unknown structure,
-a multistart remains a sound first choice. The rank correlation between the
+this case, the search one variable at a time should be tried as well. On problems without this structure,
+nothing in these results favours the method over a multistart, which is simpler. The rank correlation between the
 predicted and the computed values of the boxes, available during the run at no cost,
 indicates whether the cuts inform the choice.
 
@@ -891,7 +895,7 @@ variables does not exceed $20$, except for one dome with $28$.
 
 \paragraph{Perspectives.} The main limit is the separability along the axes of the design
 variables. Cuts could be written along other directions, for instance those found from
-a few Hessians computed at the local solutions. Exploratory trials, on problems already used in
+a few Hessians. Exploratory trials, on problems already used in
 this study, show that some of the rotated functions are then solved, but bring nothing on the beams nor on the
 peaks. They are not a test, and no conclusion is drawn from them. Other perspectives are a number of intervals chosen during the run, models with a few
 interactions, and the combination with genuine categorical variables
@@ -911,10 +915,10 @@ The author declares no competing interests.
 \bmhead{Replication of results}
 The method is available in the open-source package \code{gemseo-box-subdivision},
 version~2.0.0 \citep{boxsubdivision}, under the LGPL-3.0 licence. The problems, the compared methods, the
-protocols written before the runs and the raw results of every run of Sections~\ref{sec:results}
-are in the directory \code{benchmarks/integrated} of its repository (branch
-\code{feat/integrated-cuts}). The tables and figures by family are generated from
-these files by the script \code{scripts/families.py} that accompanies this article.
+protocols written before the runs and the raw results of the runs of Section~\ref{sec:results} are in the directory \code{benchmarks/integrated} of its
+repository (branch \code{feat/integrated-cuts}), and those of Appendix~\ref{app:masters} and of the cantilever in the other
+directories of \code{benchmarks}. The tables and figures by family are generated from
+these files by a script, \code{families.py}, which accompanies the source of this article.
 
 \bmhead{Use of generative AI}
 The software, the numerical experiments and the documentation on which this
@@ -943,7 +947,8 @@ $\mathcal{M}$ the Mat\'ern-$5/2$ correlation of Eq.~\eqref{eq:box-kernel}, its c
 \begin{aligned}
   k(z, z') ={}& \sigma_1^2 \Bigl(1 + \frac{1}{n_c}\sum_{j} z_j z'_j\Bigr)
     + \frac{\sigma_2^2}{n_c} \sum_{j} z_j^2 z_j'^2
-    + \frac{\sigma_3^2}{n_c} \sum_{j} \mathcal{M}\Bigl(\frac{|z_j - z'_j|}{\ell_3}\Bigr)
+    \\
+    &+ \frac{\sigma_3^2}{n_c} \sum_{j} \mathcal{M}\Bigl(\frac{|z_j - z'_j|}{\ell_3}\Bigr)
     + \sigma_4^2\, \mathcal{M}\Bigl(\frac{\|z - z'\|}{\sqrt{n_c}\,\ell_4}\Bigr),
 \end{aligned}
 \end{equation}
@@ -996,7 +1001,7 @@ rotation is drawn at random among the orthogonal matrices.
   \end{tabular}
 \end{table}
 
-\paragraph{Other problems.}
+\paragraph{Other problems.} The fourth family is made of the following problems.
 \begin{itemize}
   \item \emph{Morse cluster} \citep{doye1997}: coordinates in $[-2,2]$ of atoms interacting through
     a Morse potential of range parameter $6$, six coordinates being fixed to remove
@@ -1018,7 +1023,7 @@ definitions are in the file \code{families.py} of the repository.
 \paragraph{Results by problem.} The number of runs solved on each problem is given in
 Table~\ref{tab:problems}.
 
-\begin{table}[p]
+\begin{table}[t]
   \centering
   \caption{Number of runs solved, of five, for each problem in the small / large dimension.}
   \label{tab:problems}
@@ -1066,7 +1071,7 @@ The mechanisms of Section~\ref{sec:oa} were selected on the $32$ development
 problems, with three starting points, i.e.\ $96$ runs. In Table~\ref{tab:ablation}, one mechanism is
 removed at a time from the version which was then the reference. The splines and the
 descents contribute most. The trust region on the number of variables changed
-brought nothing and was dropped; the local splines and the lowering by the deviation bring a few points. These
+brought nothing and was dropped; the lowering by the deviation brings $2.6$ points of area and the local splines less than one. These
 differences were measured on the problems used to make the choices, with no interval, and are
 given as a description of the development, not as a test.
 
@@ -1099,8 +1104,8 @@ given as a description of the development, not as a test.
 
 Before the fitted cuts, eight ways of selecting the boxes were compared on twelve classic
 problems, in $10$ and $20$ variables: the Rastrigin, Ackley, Styblinski--Tang, Griewank, Schwefel, Michalewicz, Levy and
-Lunacek functions \citep{jamil2013,lunacek2008}, the first and third ones in rotated variables, and the first two with
-shifted bounds. Each was run from twenty starting points, with ten intervals per variable,
+Lunacek functions \citep{jamil2013,lunacek2008}, the first and the third also in rotated
+variables, and the first two also with shifted bounds. Each was run from twenty starting points, with ten intervals per variable,
 $2500$ evaluations, at most ten iterations per sub-problem, and $10n$ evaluations kept for a final local
 optimization, the only search without the bounds of the boxes. The results are given in Table~\ref{tab:masters}. The
 surrogate has the best mean rank. The outer approximation with classic cuts is better than a
