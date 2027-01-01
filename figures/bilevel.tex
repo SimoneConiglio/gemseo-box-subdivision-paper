@@ -7,21 +7,21 @@
   ]
   \node[level] (master) {%
     \textbf{Master problem} (integer)\\[2pt]
-    $\displaystyle\min_{\alpha}\ $ model of $v(\alpha)$\\[2pt]
-    s.t.\ one-hot $\alpha$, boxes not solved;\\
-    model: surrogate~\eqref{eq:lcb} or cuts~\eqref{eq:cuts}};
+    $\displaystyle\min_{\alpha,\,\eta}\ \eta$\\[2pt]
+    s.t.\ one-hot $\alpha$, boxes not solved,\\
+    cuts $\eta \ge b_i + c_i^\top\alpha$};
   \node[level, right=4.4cm of master] (sub) {%
     \textbf{Sub-problem} (continuous)\\[2pt]
-    $\displaystyle v(\alpha^{(i)}) = \min_{x}\ f(x)$\\[2pt]
+    $\displaystyle v(\alpha) = \min_{x}\ f(x)$\\[2pt]
     s.t.\ $g(x) \le 0$,\\
-    $\ell(\alpha^{(i)}) \le x \le u(\alpha^{(i)})$};
-  \draw[flow] ([yshift=7mm]master.east) -- node[above] {box $\alpha^{(i)}$}
+    $\ell(\alpha) \le x \le u(\alpha)$};
+  \draw[flow] ([yshift=7mm]master.east) -- node[above] {box $\alpha$, starting point}
     ([yshift=7mm]sub.west);
-  \draw[flow, figblue] (sub.west) -- node[above, black] {value $v(\alpha^{(i)})$}
+  \draw[flow, figblue] (sub.west) -- node[above, black] {value $v(\alpha)$}
     (master.east);
-  \draw[flow, figred, dashed] ([yshift=-7mm]sub.west) --
-    node[above, black] {slope $s^{(i)}$}
-    node[below, black] {(outer approximation only)} ([yshift=-7mm]master.east);
+  \draw[flow, figred] ([yshift=-7mm]sub.west) --
+    node[above, black] {every $f(x)$, $\nabla f(x)$}
+    node[below, black] {computed in the box} ([yshift=-7mm]master.east);
   \node[below=1.5mm of master, font=\footnotesize\itshape]
     {exploration: selection of the box};
   \node[below=1.5mm of sub, font=\footnotesize\itshape]

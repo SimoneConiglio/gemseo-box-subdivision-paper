@@ -84,7 +84,11 @@
      57.5
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    30.5,
+    40.2
+   ]
   },
   "families:coordinate": {
    "all": [
@@ -153,7 +157,11 @@
      53.125
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.4,
+    0.4
+   ]
   },
   "families:gp": {
    "all": [
@@ -222,7 +230,11 @@
      37.5
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    13.6,
+    8.8
+   ]
   },
   "families:dirmin_paired": {
    "all": [
@@ -291,7 +303,11 @@
      30.0
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.5,
+    0.5
+   ]
   },
   "families:multistart": {
    "all": [
@@ -360,7 +376,11 @@
      11.875
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    1.6,
+    1.5
+   ]
   },
   "families:ipop_cmaes": {
    "all": [
@@ -429,7 +449,11 @@
      2.5
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.7,
+    0.8
+   ]
   },
   "pilots:fitted": {
    "all": [
@@ -498,7 +522,11 @@
      58.125
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    8.4,
+    17.4
+   ]
   },
   "pilots:gpseq": {
    "all": [
@@ -567,7 +595,11 @@
      33.125
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    33.1,
+    27.9
+   ]
   },
   "pilots:near": {
    "all": [
@@ -636,7 +668,11 @@
      21.25
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.8,
+    0.7
+   ]
   },
   "pilots:rbfopt": {
    "all": [
@@ -705,7 +741,11 @@
      16.25
     ]
    ],
-   "runs": 319
+   "runs": 319,
+   "seconds": [
+    6.6,
+    13.3
+   ]
   },
   "pilots:classic": {
    "all": [
@@ -774,7 +814,11 @@
      14.375
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    4.3,
+    11.6
+   ]
   },
   "pilots:uniform": {
    "all": [
@@ -843,7 +887,11 @@
      13.75
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.6,
+    0.6
+   ]
   },
   "pilots:smac": {
    "all": [
@@ -912,7 +960,11 @@
      13.125
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    59.6,
+    30.3
+   ]
   },
   "pilots:cmawm": {
    "all": [
@@ -981,7 +1033,11 @@
      14.375
     ]
    ],
-   "runs": 320
+   "runs": 320,
+   "seconds": [
+    0.8,
+    0.7
+   ]
   },
   "pilots:nomad": {
    "all": [
@@ -1050,7 +1106,11 @@
      11.25
     ]
    ],
-   "runs": 310
+   "runs": 310,
+   "seconds": [
+    19.7,
+    33.9
+   ]
   }
  },
  "differences": {

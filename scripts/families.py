@@ -205,6 +205,11 @@ for table, methods, level in (
             "small": by_family({p: score(v, p, False) for p in KEYS}).round(3).tolist(),
             "large": by_family({p: score(v, p, True) for p in KEYS}).round(3).tolist(),
             "runs": len(calls[v]),
+            # The median duration of a run, in seconds, in each dimension.
+            "seconds": [
+                round(float(np.median([r["t"] for r in rows if r["v"] == v and (r["n"] > 10) == big and r["t"] is not None])), 1)
+                for big in (False, True)
+            ],
         }
         if m != ours:
             d = difference(VERSIONS[ours], v, level)

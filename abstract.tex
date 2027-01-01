@@ -1,19 +1,19 @@
-On multimodal problems, gradient-based solvers depend on the starting point.
-A bi-level formulation is studied in which the design space is divided into
-boxes: a local optimizer evaluates each box, and an integer master selects the
-boxes. Master solvers are compared for the same boxes and budget on twelve
-analytic functions in 10 and 20 dimensions: outer approximation with
-post-optimal sensitivities, literature solvers, random choices, and a Gaussian
-process over interval indices. With ten intervals per variable, the Gaussian
-process reaches the global minimum in 189 and 152 of 240 runs, against 150 and
-107 for the best literature solver and 60 and 19 for a random choice within a
-trust region, while outer approximation beats this random choice on no
-function. It outperforms Bayesian optimization over unbounded local searches
-(BOwLS) on six to nine functions across 7, 10 and 13 intervals. Against
-established global optimizers on ten functions, it succeeds in 154 of 200 runs
-in 10D with ten intervals (111 and 110 with 7 and 13) vs.\ at most 80, and in
-131 runs in 20D (87 and 74 with 7 and 13) vs.\ at most 81; no interval rule is
-available, and DIRMIN is faster at small budgets. On a 108-variable topology
-optimization problem, across five paired repetitions, the surrogate master does not beat random
-boxes within a trust region (medians 82.35 with nine probes and 82.11 with
-four vs.\ 81.94; paired $p = 0.19$ and $0.63$).
+Gradient-based optimizers converge to a minimum that depends on the starting
+point. Dividing the design space into boxes turns the choice of a basin into an
+integer problem, each evaluation of which is a local optimization in one box. In
+outer approximation, a mixed-integer linear master problem selects the boxes
+from cuts. Classic cuts extrapolate the sensitivity of one local solution. Here,
+they are fitted, by separable splines and a model of the box values, to every
+value and gradient computed. The method is compared on $32$ new problems in four
+families, in $9$ to $20$ variables, with four claims written before the runs. On
+separable objectives every run is solved and, with slight coupling, $76\%$; on
+both families the fitted cuts are better than a surrogate master, a multistart,
+DIRMIN and IPOP-CMA-ES. In a common frame, they are also better there than
+classic cuts and seven other ways of choosing the boxes, which receive one value
+per box instead of all values and gradients. However, a simple search one
+variable at a time does almost as well: no advantage over it is shown overall
+($+3.2$ points of area under the data profile, $95\%$ interval $[-2.0, +8.1]$).
+In rotated variables only $20\%$ of the runs are solved, and on problems without
+separable structure no advantage is shown over a multistart or a random box. Only
+the claim on separable objectives was entirely confirmed. What the cuts are made
+from thus decides the worth of the master problem.
