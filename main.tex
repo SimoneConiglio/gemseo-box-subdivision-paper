@@ -311,7 +311,7 @@ the cuts themselves, and is fitted to the values of the boxes only:
   \min_{w,\,w_0}\ \sum_i \bigl(w_0 + w^\top\alpha^{(i)} - v^{(i)}\bigr)^2
   + \lambda \sum_j w_j^\top K^{+} w_j .
 \end{equation}
-The values above the median are capped at the median plus twice its distance to the smallest
+The values are first capped at the median plus twice the distance between the median and the smallest
 value. There are in general more coefficients than boxes solved, and the
 kernel $K$ states how alike two intervals are. With $z_k \in [-1,1]$ the scaled index
 of the interval $k$,
@@ -1042,7 +1042,9 @@ Table~\ref{tab:problems}.
 
 The settings of the methods are given in Table~\ref{tab:settings}. The gradient-based
 searches use the SLSQP algorithm \citep{kraft1988}. The version retained for each method, among those of
-Section~\ref{sec:protocol}, is the last column of the table.
+Section~\ref{sec:protocol}, is the last
+column of the table. The multistart ends with its $50$ searches and the surrogate with its final optimization, after at
+least $2401$ and $2302$ evaluations; the other methods spend the whole budget.
 
 \begin{table}[htp]
   \centering
