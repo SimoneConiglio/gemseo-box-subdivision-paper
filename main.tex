@@ -157,7 +157,7 @@ which requires no algebraic expression: the data are the points of the local opt
 only one coefficient per interval. Such a model suits objectives
 which are separable or nearly so. For these, a search one variable at a time
 \citep{wright2015} is a natural and simpler alternative, which is therefore included in the
-comparison, as are a multistart and a random choice of the boxes. Gradient-enhanced Bayesian optimization \citep{wu2017,laurent2019,bouhlel2019,bouhlel2019gekpls,padidar2021} is not included in the main benchmark: exact gradient-augmented Gaussian processes scale cubically in $(n+1)N$, and even reduced-order or variational approximations such as GEKPLS \citep{bouhlel2019gekpls} and inducing directional derivatives \citep{padidar2021} remain computationally expensive over $2500$ sequential evaluations in up to $20$ variables.
+comparison, as are a multistart and a random choice of the boxes. Gradient-enhanced Bayesian optimization \citep{wu2017,laurent2019,bouhlel2019,bouhlel2019gekpls,padidar2021} and scalable value-only local Bayesian optimizers such as TuRBO \citep{eriksson2019} are not included in the main benchmark: exact full-history gradient-augmented Gaussian processes scale cubically in $(n+1)N$, while reduced-order or variational approximations such as GEKPLS \citep{bouhlel2019gekpls} and inducing directional derivatives \citep{padidar2021} still incur substantial sequential refitting and acquisition-optimization overhead over $2500$ evaluations in up to $20$ variables (and box-level value-only surrogates are already represented by the Gaussian-process master of Section~\ref{sec:selectors}).
 
 The contributions are the following:
 \begin{itemize}
@@ -183,7 +183,7 @@ The method is implemented as an open-source plugin of the GEMSEO library
   \min_{x \in [L, U] \subset \R^n} f(x)
   \quad \text{subject to} \quad g(x) \le 0,
 \end{equation}
-where $f$ and $g$ are continuously differentiable and $f$ has several local minima.
+where $f : \R^n \to \R$ and $g : \R^n \to \R^p$ are continuously differentiable and $f$ has several local minima.
 Each subdivided component $x_j$ is divided into $m_j$ contiguous intervals
 $[\underline{x}_{j,k}, \overline{x}_{j,k}]$, $k = 1, \dots, m_j$, whose Cartesian
 product defines $\prod_j m_j$ boxes (Fig.~\ref{fig:subdivision}). A component which
@@ -206,8 +206,8 @@ component that is not subdivided.
   \caption{Left: Cartesian subdivision of a two-dimensional design space, with the
     Rastrigin function in the background; one box is outlined in blue, and the global minimum is
     marked by a star. Right: number of boxes $\prod_j m_j$ and number of binary variables of the
-    master problem $\sum_j m_j$ as functions of the number of subdivided design
-    variables $n_c$ (illustrated up to $n_c = 10$; the benchmark below extends to $n_c = 20$).}
+    master problem $\sum_j m_j$ as functions of the number of design
+    variables $n$ (all subdivided here, $n_c = n$; illustrated up to $n = 10$, while the benchmark below extends to $n = 20$).}
   \label{fig:subdivision}
 \end{figure}
 
@@ -242,15 +242,14 @@ the sub-problem is solved with respect to $\xi \in [0,1]^{n_c}$, with
 $x_j(\xi,\alpha) = \underline{x}_j(\alpha) + \xi_j \bigl(\overline{x}_j(\alpha) - \underline{x}_j(\alpha)\bigr)$
 for $j = 1, \dots, n_c$ (while the $n - n_c$ remaining components stay unchanged
 continuous variables bounded by $[L_j, U_j]$), so that the sub-problem bounds do not
-depend on $\alpha$. Under the usual regularity conditions, the envelope theorem then
-gives the post-optimal sensitivity
+depend on $\alpha$. Treating $\alpha$ as continuously relaxed around a local solution satisfying standard parametric regularity conditions (linear independence constraint qualification, strict complementarity and second-order sufficient conditions), the envelope theorem gives the post-optimal sensitivity
 \begin{equation}\label{eq:slope-normalized}
   \frac{\partial v}{\partial \alpha_{j,k}}
   = \Bigl(\frac{\partial f}{\partial x_j}
     + \nu^\top \frac{\partial g}{\partial x_j}\Bigr)
     \bigl[(1-\xi_j)\,\underline{x}_{j,k} + \xi_j\,\overline{x}_{j,k}\bigr],
 \end{equation}
-where $\nu$ denotes the Lagrange multipliers of $g$. In the following, positions are
+where $\nu \in \R^p_{\ge 0}$ denotes the Lagrange multipliers of $g$. In the following, positions are
 expressed in the unit cube, $u = (x - L) \oslash (U - L) \in [0,1]^n$, and the
 intervals of a subdivided component have equal width $1/m_j$.
 
@@ -272,9 +271,8 @@ integer variables are boxes of a continuous space.
 
 In a first version of the method, $s^{(i)}$ is the post-optimal
 sensitivity~\eqref{eq:slope-normalized}. These sensitivity cuts, their correction and their limits are presented in
-Appendix~\ref{app:sensitivity}. Their main limit is that the sensitivity is a local information: where the solution
-of the box is interior and unconstrained, the derivative of $f$ vanishes, and the cut is a constant
-which says nothing of the other boxes. This motivates the cuts of the next section, which are those of the method proposed.
+Appendix~\ref{app:sensitivity}. Their main limit is that the sensitivity is local information: whenever the solution
+of the box is interior to the box along component~$j$ (box bounds inactive, $0 < \xi_j < 1$), KKT stationarity forces the Lagrangian derivative $\partial f / \partial x_j + \nu^\top \partial g / \partial x_j$ to vanish---even when problem constraints $g(x) \le 0$ are active---so $\partial v / \partial \alpha_{j,k} = 0$ and the cut says nothing of the other intervals. This motivates the cuts of the next section, which are those of the method proposed.
 
 \subsection{Principle of the fitted cuts}\label{sec:cuts}
 
@@ -292,10 +290,9 @@ solution of the box $\alpha^{(i)}$. The cut written at this box is
   c_{j,k} = \min_{t \in I_{j,k}} \phi_j(t) - \phi_j\bigl(u_j^{(i)}\bigr),
 \end{equation}
 where $I_{j,k}$ is the interval $k$ of the component $j$. A negative coefficient
-announces a gain and a positive one a loss, and the coefficient of the current interval is zero if $u_j^{(i)}$
-is the minimum of $\phi_j$ over it. The minimum is taken over the $20$ evenly spaced
-sub-interval midpoints $(k - 1 + (q + \tfrac{1}{2})/20)/m_j$, $q = 0, \dots, 19$ (excluding
-the interval endpoints), and its position is the starting point of the sub-problem if the
+predicts a gain and a positive one a loss, and the coefficient of the current interval is zero if $u_j^{(i)}$
+coincides with the minimizing point among the $20$ sampled midpoints $(k - 1 + (q + \tfrac{1}{2})/20)/m_j$, $q = 0, \dots, 19$ (excluding
+the interval endpoints); this minimizing position is the starting point of the sub-problem if the
 interval is selected.
 
 \paragraph{Example.} Let two variables be divided into three intervals each, and let the
@@ -305,7 +302,7 @@ box $(2, 2)$ have the value $10$. Suppose that the coefficients read on the two 
 \]
 The value predicted by the cut is $10 - 3 - 5 = 2$ for the box $(1, 3)$ and $10 + 2 + 4 = 16$ for the box
 $(3, 1)$. With this cut alone, the master problem selects the box $(1, 3)$, whose sub-problem starts at the points where
-the two minima were found. A cut for two functions of the same kind is shown in Fig.~\ref{fig:cut}.
+the two minima were found. A cut for a two-variable separable function is shown in Fig.~\ref{fig:cut}.
 
 \paragraph{Linearity and exactness.} The curves $\phi_j$ may have many minima, but the master problem receives
 only one number per interval, multiplied by a binary variable: the cut is linear in
@@ -380,15 +377,15 @@ space.
 interval, as the cuts themselves, and is fitted to the values of the boxes only:
 \begin{equation}\label{eq:box-fit}
   \min_{w,\,w_0}\ \sum_i \bigl(w_0 + w^\top\alpha^{(i)} - v^{(i)}\bigr)^2
-  + \lambda_b \sum_j w_j^\top K^{+} w_j ,
+  + \lambda_b \sum_j w_j^\top K_j^{+} w_j ,
 \end{equation}
-where the kernel $K$ states how alike two intervals are and $\lambda_b > 0$ is its regularization parameter. Regarded as a Gaussian process, this model also gives a standard deviation
+where the $m_j \times m_j$ kernel $K_j$ states how alike two intervals of component~$j$ are, $K_j^{+}$ is its pseudoinverse (with $w_j \in \operatorname{range}(K_j)$) and $\lambda_b > 0$ is its regularization parameter. Regarded as a Gaussian process, this model also gives a standard deviation
 $\sigma_w$ of each coefficient; the coefficients $w - \kappa_w\,\sigma_w$, with $\kappa_w$
 equal to one or two, favour the intervals little explored. Its cut is
 $\eta \ge v(\alpha^{(i)}) + \tilde w^\top(\alpha - \alpha^{(i)})$, with $\tilde w$ equal to $w$ or
 to $w - \kappa_w\sigma_w$, and the sub-problem then starts from the centre of the box.
 
-\paragraph{Updates.} All the models are fitted again at each iteration of the master problem, and cuts are written at the $40$ best boxes. Those of the local splines use the one
+\paragraph{Updates.} All the models are refitted at each iteration of the master problem, and cuts are written at the $40$ best boxes. Those of the local splines use the one
 among the three fits whose centre is the closest. Before the Hamming correction ($\theta = 0$, probes~1 and~2 below), the cuts of a single fit differ by a
 constant only, and the highest one is enough; in probes~3 and~4 ($\theta > 0$), the correction term depends on $\alpha^{(i)}$ and all $40$ cuts are retained.
 
@@ -440,7 +437,7 @@ every box solved. No margin and no trust region are used.
 the cuts of the probe and to the one-hot constraints. A box already solved, or
 selected by a previous probe of the iteration, is excluded by the constraint
 $\sum_j \alpha_{j,k_j} \le n_c - 1$, with $k_j$ its intervals; these constraints are
-added once the master problem proposes such a box, and it is then solved again. In order that the absolute
+added once the master problem proposes such a box, and it is then solved again. So that the absolute
 tolerances of the solver do not depend on the units of the objective, the mean of the
 coefficients of each component is moved to the constant of the cut, the largest
 constant is subtracted from all the cuts, and the cuts are divided by their largest coefficient in absolute
@@ -451,19 +448,18 @@ the position given by the cut which is active there (or at the centre of the box
 
 The constraints $g$ are handled by the local optimizer, in the boxes and in the
 descents. A box whose result is not feasible is ranked after the feasible ones,
-by its violation. In the current implementation, the splines and the
-model of the boxes are fitted to all evaluated points and boxes---including
-infeasible ones---using their raw objective values $f$ without violation
-penalization; an infeasible region with low objective values can therefore
-attract objective cuts unless constraints are also represented in the master or
+by its violation. In the current implementation, the splines, the
+model of the boxes and the Hamming correction $t_i$ in Eq.~\eqref{eq:correction} all use raw objective values $f$ across all evaluated points and boxes---including
+infeasible ones---without violation penalization; an infeasible box with a low raw objective value can therefore
+attract objective cuts and inflate $t_i$ (pulling down feasible cuts in probes~3 and~4) unless constraints are also represented in the master or
 folded into the objective. Where boxes may have no feasible design, a single
 inequality constraint may be declared in the master problem (version~2.0.0 does
 not yet support equality constraints or multiple inequality constraints at the
 master level). A model with one coefficient per interval is then fitted to the
 violations by~\eqref{eq:box-fit}, and the highest of its parallel cuts is
 required not to exceed zero. This option remains experimental. Alternatively, the violation is
-introduced as an unsubdivided continuous slack variable penalized in the
-objective, so that every box admits a feasible design.
+introduced as an unsubdivided continuous slack variable $s \ge 0$ penalized in the
+objective, so that every box admits a feasible design. Note, however, that whenever unsubdivided continuous variables ($n_c < n$) affect the objective---as with a penalized slack $s$---Eq.~\eqref{eq:separable} models only the $n_c$ subdivided components: the value residuals in~\eqref{eq:spline-fit} reflect the variation of $s$, whereas the partial derivatives $\partial_{u_j} f$ with respect to the subdivided variables carry no information about $s$ or the constraint violation, creating a mismatch between value and gradient equations wherever $s > 0$.
 
 \subsection{Descents without the bounds of the boxes}\label{sec:descents}
 
@@ -619,7 +615,7 @@ solved as a function of the number of evaluations. The area under it, in percent
 budget, accounts for both the success and the speed, and is the main measure. Differences of area are given in points,
 with intervals obtained by a percentile bootstrap with $20\,000$ draws over the problems
 \citep{efron1979}; the two dimensions of a problem (weighted equally), and the three forms of a same sum, are drawn
-together. The mean over the problems is the mean of the four families. Because each family has only $N = 8$ problems, percentile bootstrap intervals at extreme levels ($99.4\%$ in Table~\ref{tab:pilots} and $98.75\%$ in Table~\ref{tab:intervals}) can under-cover in the tails; as a non-parametric sensitivity check, exact two-sided sign-permutation $p$-values were also computed over all $2^8 = 256$ sign assignments (smallest attainable value $2/256 = 0.0078$, attained when all eight problems agree in sign), which corroborate the headline advantages on the separable family ($p = 0.0078$ against every rival except one variable at a time) and on slight coupling against the surrogate, multistart and IPOP-CMA-ES ($p = 0.0078$; $p = 0.055$ against DIRMIN, above the usual level, $p = 0.023$ against the common-frame surrogate).
+together. The mean over the problems is the mean of the four families. Because each family has only $N = 8$ problems, percentile bootstrap intervals at extreme levels ($99.4\%$ in Table~\ref{tab:pilots} and $98.75\%$ in Table~\ref{tab:intervals})---and even at $95\%$ when several problem differences are zero---can under-cover in the tails; as a non-parametric sensitivity check, exact two-sided sign-permutation $p$-values were also computed over all $2^8 = 256$ sign assignments (smallest attainable value $2/256 = 0.0078$, attained when all eight problems agree in sign). These exact tests corroborate the headline advantages on the separable family ($p = 0.0078$ against every rival except one variable at a time) and on slight coupling against the surrogate, multistart and IPOP-CMA-ES ($p = 0.0078$; $p = 0.055$ against DIRMIN, above the usual level; $p = 0.023$ against the common-frame surrogate), whereas on the rotated family none of the small positive differences is significant ($p = 0.125$--$0.375$, because four to five of the eight problems have zero difference).
 
 \paragraph{Hypotheses.} Four hypotheses were stated before any run
 on these problems, each to be confirmed or rejected as a whole. They bear on the area
@@ -683,8 +679,10 @@ family in Table~\ref{tab:families}.
   \centering
   \caption{Fitted cuts against the surrogate and the methods without boxes, by family. Top: area under the data
     profile, in percent, and share of the runs solved, in percent. Bottom: difference of
-    area in points, fitted cuts minus the other method, with its interval at $95\%$; the
-    differences whose interval is above zero are in bold.}
+    area in points, fitted cuts minus the other method, with its $95\%$ percentile bootstrap interval;
+    differences whose bootstrap interval is above zero are in bold. Under the exact two-sided
+    sign-permutation test ($N = 8$; Section~\ref{sec:protocol}), none of the rotated differences is
+    significant ($p \ge 0.125$), and on slight coupling the comparison with DIRMIN gives $p = 0.055$.}
   \label{tab:families}
   \ifsnjnl\scriptsize\setlength{\tabcolsep}{2pt}\else\footnotesize\setlength{\tabcolsep}{3.5pt}\fi
   \begin{tabular}{lrrrrrrrrrr}
@@ -712,7 +710,7 @@ family in Table~\ref{tab:families}.
 \paragraph{Separable objectives and slight coupling.} The $80$ runs on separable
 objectives are all solved, in both dimensions, against $68\%$ for the surrogate and
 $31\%$ for DIRMIN. The area is $83.2$, i.e.\ a run is solved after $17\%$ of
-the budget on average; the closest method but the search one variable at a time is the surrogate, at $30.5$.
+the budget on average; the closest method other than the search one variable at a time is the surrogate, at $30.5$.
 With slight coupling, $76\%$ of the runs are solved and the differences remain
 above zero with the surrogate ($+30.0$), DIRMIN ($+28.4$), the multistart ($+45.3$) and
 IPOP-CMA-ES ($+47.6$).
@@ -744,8 +742,10 @@ separate the two: (i)~a local search replaces the HiGHS mixed-integer solver in 
 (iii)~active box faces are detected within $10^{-6}$ in the unit cube rather than $10^{-5}$ in
 box-normalized coordinates ($10^{-5}/m_j$ in the unit cube, matching only for $m_j = 10$); and
 (iv)~the study script runs one descent per step and increments $G_d$ only when a descent
-improves on both the global best and its starting point, whereas the package loops while
-unimproved and checks only against the global best.
+improves on both the global best and its starting point, whereas, once an iteration fails to
+improve the global best, the package runs all eligible descents (checking improvement only
+against the global best) until the descent budget share is reached or no eligible box remains
+(Algorithm~\ref{alg:bsoa}).
 
 \begin{figure}[t]
   \centering
@@ -834,7 +834,7 @@ advantage of the method is thus shown over all the methods but the search one va
 
 \subsection{Ablation study: origin of the gain and number of intervals}\label{sec:origin}
 
-The variants are compared in Table~\ref{tab:origin}. The five hypotheses of this study are confirmed for the
+The variants are compared in Table~\ref{tab:origin}. Because this study and the interval-count comparison below run in the common frame, they use the local-search master of Section~\ref{sec:against-selectors} rather than the HiGHS mixed-integer solver. The five hypotheses of this study are confirmed for the
 mean area of the four families; the differences come from the separable and slightly coupled families.
 
 \begin{table}[t]
@@ -913,8 +913,8 @@ $57\%$ of the runs are solved instead of $64\%$. Shorter sub-problems leave eval
 solved in $20\%$ of the runs only, $30\%$ in the small dimension and
 $10\%$ in the large one, and the area falls from $83.2$ to $9.1$. Five of the
 eight functions are solved in at most one run of ten
-(Table~\ref{tab:problems}). The differences with the other methods are positive, but small, and no
-method is satisfactory: the best of the others solves $13\%$ of the runs. In the common frame, no
+(Table~\ref{tab:problems}). Although four $95\%$ percentile bootstrap intervals in Table~\ref{tab:families} lie above zero, none of these small differences is significant under the exact two-sided sign-permutation test ($p = 0.125$--$0.250$, as four to five of the eight problems have zero difference), and no
+method is satisfactory: the best of the others solves $13\%$ of the runs (and the search one variable at a time collapses to $0.5$ area and $1\%$ solved). In the common frame, no
 difference is shown with a random box ($+1.7$ $[-5.1, +13.0]$). A separable
 model cannot represent an objective whose interactions dominate, and the cuts then carry
 little information.
@@ -929,15 +929,15 @@ benefit of the boxes and of their master problem is measured.
 
 \subsection{Influence of the dimension and cost}\label{sec:dimension}
 
-\paragraph{Area.} The budget being the same in both dimensions, the area of the fitted cuts of the package goes from $86.2$ to $80.3$ on the separable family, and from $63.5$ to
-$47.0$ with slight coupling. Three of the coupled sums account for $18$ of the $19$ runs not
-solved in this family: the sine of growing amplitude in the large dimension, the sine and cosine of growing amplitude, and the random wells. On the
+\paragraph{Area and scaling against coordinate search.} The budget being the same in both dimensions, the area of the fitted cuts of the package goes from $86.2$ to $80.3$ ($-5.9$ points, $100\%$ solved in both) on the separable family, and from $63.5$ to
+$47.0$ with slight coupling. By contrast, on the separable family the search one variable at a time drops from $89.8$ ($100\%$ solved) in $10$ variables to $72.0$ ($92.5\%$ solved) in $20$ variables---a $17.8$-point drop, because each coordinate sweep evaluates $10n$ points sequentially---leaving the fitted cuts $8.3$ points ahead in $20$ variables (and $10.8$ points ahead on the other family, $36.7$ against $25.9$, and $5.6$ points ahead on the four-family mean, $42.3$ against $36.6$); this per-dimension comparison was not planned before the runs and is reported as an exploratory observation. Three of the coupled sums account for $18$ of the $19$ runs not
+solved in the slight-coupling family: the sine of growing amplitude in the large dimension, the sine and cosine of growing amplitude, and the random wells. On the
 first one, the best value known was found by a single run, of the surrogate in the common frame, so that no other
-run counts as solved. The same sensitivity of an unknown reference $f^\ast$ appears on the sum of sines (\code{frequencies}, $n = 20$), where a single run of the fitted cuts sets $f^\ast$ in the main test (giving $0/5$ to every other method) while four runs of the subsequent ablation descend below it. Note also that the slight-coupling family tests mild interactions (off-diagonal Hessian share $\le 0.012$, i.e.\ rotations $\le 5^\circ$ or $3\%$ coupled variance): in the preceding test (Section~\ref{sec:former}), stronger perturbations ($10\%$ coupled variance or $15^\circ$ rotation) already caused sharp drops to $3/10$ and $0/5$ runs solved.
+run counts as solved; this single-run reference affects every method in Table~\ref{tab:families} identically ($0/5$ solved), whereas on the four turned sums with known $f^\ast$ the fitted cuts solve $39$ of $40$ runs. The same sensitivity of an unknown reference $f^\ast$ appears on the sum of sines (\code{frequencies}, $n = 20$), where a single run of the fitted cuts sets $f^\ast$ in the main test (giving $0/5$ to every other method) while four runs of the subsequent ablation descend below it; even with that single run favouring the fitted cuts, they still do not outperform multistart on the other family ($44.5$ vs $45.2$), so the main conclusions are unaffected by unknown references. Note also that the slight-coupling family tests mild interactions (off-diagonal Hessian share $\le 0.012$, i.e.\ rotations $\le 5^\circ$ or $3\%$ coupled variance): in the preceding test (Section~\ref{sec:former}), stronger perturbations ($10\%$ coupled variance or $15^\circ$ rotation) already caused sharp drops to $3/10$ and $0/5$ runs solved.
 
 \paragraph{Role of the gradients.} The areas in both dimensions are compared in
 Table~\ref{tab:dimension}, in the common frame. On the separable family, the fitted cuts lose $4.4$ points from
-the small to the large dimension, against $22.2$ without the gradients and $33.6$ for the surrogate. The additional losses are $+17.8$
+the small to the large dimension, against $22.1$ without the gradients and $33.6$ for the surrogate. The additional losses are $+17.8$
 $[+11.4, +24.9]$ and $+29.3$ $[+16.0, +42.2]$. With slight coupling, they are $+9.4$ $[+0.2, +17.9]$ and
 $+18.5$ $[-3.1, +38.4]$, the latter without a difference being shown. This comparison was not planned before the runs. It is consistent with
 the information received: a gradient has one component per variable, so that the data of the fitted cuts grow with the dimension, whereas a box
@@ -963,7 +963,7 @@ solved gives one value to the surrogate in any dimension. Nothing of the kind is
 \paragraph{Durations.} The median duration of a run is $31$~s in the small dimension and
 $40$~s in the large one, against $14$ and $9$~s for the surrogate and less than $2$~s for the
 methods without boxes, on shared machines. The
-fits and the master problems thus cost about $0.015$~s per evaluation of the objective.
+fits and the master problems thus cost about $0.015$~s per counted evaluation (value or gradient), i.e.\ roughly $0.03$~s per value-and-gradient pair.
 
 \paragraph{Cost of a fit.} The duration of one fit of the splines is given in Table~\ref{tab:cost} for up to $100$ variables. An iteration
 requires seven fits, one global and six local. With the full matrix used in the package, a fit to $2500$ points takes $0.25$~s in $20$ variables and $5.8$~s in $100$,
@@ -1002,7 +1002,7 @@ seven traced runs, the values predicted for the boxes are poorly ordered: the ra
 correlation between the predicted and computed values lies between $-0.50$ and $0.45$, against
 $0.88$ to $0.97$ on separable test functions. The
 deflection at a resonance depends on all the thicknesses together, which a sum of
-functions of one variable does not represent.
+functions of one variable does not represent; moreover, steep un-downweighted gradients near resonance peaks can exert strong leverage on the spline fit (Appendix~\ref{app:models}).
 
 \paragraph{Domes.} The mass of two symmetry-relaxed variants of the $52$-bar space dome truss
 under natural frequency constraints \citep{wang2004,wei2005}---requiring the first natural
@@ -1013,7 +1013,7 @@ violation is represented by a non-subdivided slack variable $s \ge 0$ penalized 
 objective $\text{mass}/100 + 10\,s$ in units of $100$~kg (Section~\ref{sec:constraints}); this
 formulation was selected on four separate development seeds over master-level and sub-problem-only
 constraints (where master-level cuts were slowest and left only $5$ to $25$ feasible boxes out of
-about $350$ on the $16$-variable dome). The median masses are $161.30$ and $160.16$~kg, against
+about $350$ on the $16$-variable dome). As noted in Section~\ref{sec:constraints}, because $s$ is unsubdivided, value equations see $+10\,s$ while partial derivatives with respect to the sizing and shape variables see only $\partial(\text{mass}/100)/\partial x_j$ and carry no sensitivity to the frequency constraints, compounding the strong modal coupling of the truss. The median masses are $161.30$ and $160.16$~kg, against
 $161.30$ and $159.91$~kg for the multistart: the fitted cuts are better than the multistart on
 neither dome and worse on neither (paired two-sided Wilcoxon signed-rank tests with Holm
 correction over the two domes: $p = 0.219$ and $p = 0.167$; ties below $10^{-3}$~kg). They are
@@ -1074,16 +1074,11 @@ loss from $10$ to $20$ variables.
 The scope of the method follows from its separable model. In fully rotated variables only $20\%$ of the runs are solved, and on the problems without separable
 structure no advantage is shown over a multistart or a random box. Moreover, on the problems where
 the method performs well, a simple search one variable at a
-time is almost as good, faster, and simpler to
+time is almost as good overall, faster, and simpler to
 implement: no advantage over it is shown over the four families ($+3.2$ points $[-2.0, +8.1]$). Of the four hypotheses stated before the
 runs, only the one on separable objectives is thus confirmed.
 
-In practice, the method is suited to objectives known or suspected to be nearly
-separable, in some ten to twenty variables, whose gradients are available and whose evaluations are much longer than the
-$0.015$~s added by the method. The search one variable at a time should then be tried as well. On problems without this structure,
-a multistart is simpler, and nothing in these results favours the boxes. The rank correlation between the
-predicted and the computed values of the boxes, available during the run at no cost,
-indicates whether the cuts inform the choice.
+In practice, three concrete features distinguish the fitted cuts from a coordinate-wise search when gradients are available on expensive simulations (much longer than the $0.015$~s per counted evaluation, or $0.03$~s per value-and-gradient pair, added by the method): (1)~in $20$ variables, because gradients inform all $n_c$ one-dimensional curves simultaneously rather than sweeping variables sequentially, the fitted cuts lose much less area than coordinate search on separable objectives ($-5.9$ vs $-17.8$ points, finishing $+8.3$ points ahead in $20$ variables; exploratory observation in Section~\ref{sec:dimension}); (2)~they degrade far less abruptly when separability breaks down ($9.1$ vs $0.5$ area on rotated objectives, and $+10.8$ points ahead on the other family in $20$ variables); and (3)~each iteration proposes four independent boxes whose sub-problems are naturally parallelizable across workers, unlike sequential coordinate sweeps---although version~2.0.0 of the package currently enforces sequential execution (\code{number\_of\_processes = 1}) because box memory is maintained in-process. In structural and multidisciplinary design, the method is therefore best targeted at weakly coupled multi-station or subsystem sizing problems away from sharp resonances, or mixed continuous--categorical design problems where an MILP master is already needed to enforce manufacturing and combinatorial constraints \citep{barjhoux2022,garciapis2025}. On strongly coupled continuous problems without such structure, a multistart is simpler, and nothing in these results favours the boxes. The rank correlation between the predicted and the computed values of the boxes, available during the run at no cost, indicates whether the cuts inform the choice.
 
 \paragraph{A general use of outer approximation.} In this method, outer approximation is a means of exploiting a
 prediction, rather than a source of linearizations. Any model which gives one number per interval can provide the cuts: the splines
@@ -1106,7 +1101,7 @@ the families follows from a former test.
 this number.
 (iv) The intervals of Table~\ref{tab:families} rest on eight problems per family, and the number of
 variables does not exceed $20$, except for one dome with $28$.
-(v) Several recent Bayesian solvers for mixed variables and gradient-enhanced Bayesian optimization methods (exact GEK, GEKPLS \citep{bouhlel2019gekpls}, and variational derivative Gaussian processes \citep{padidar2021}) are not in the comparison, because of their sequential computational cost over $2500$ evaluations in up to $20$ variables.
+(v) Several recent Bayesian solvers for mixed variables, scalable value-only local Bayesian optimizers such as TuRBO \citep{eriksson2019}, and gradient-enhanced Bayesian optimization methods (exact full-history GEK, GEKPLS, \citealp{bouhlel2019gekpls}, and variational derivative Gaussian processes, \citealp{padidar2021}) are not in the comparison, because of their sequential refitting and acquisition cost over $2500$ evaluations in up to $20$ variables (or lack of gradient utilization).
 (vi) The method is a heuristic: it gives no bound and no certificate of optimality.
 
 \paragraph{Perspectives.} The main limit is the separability along the axes of the design
@@ -1174,7 +1169,7 @@ $S = M - \min_a y_a + 10^{-12}$, the robust scale is $s_f = \max\bigl(\mathrm{st
   \qquad
   \omega'_b = k_h(u_b).
 \end{equation}
-Note that high-value downweighting is applied only to the objective values $\omega_a$, whereas gradients retain their full spatial weight $\omega'_b = k_h(u_b)$; this keeps slope information active across the domain, though poor designs with very steep slopes can exert high leverage on the fitted derivative curves. The global model has $k_h \equiv 1$ and $\lambda_s = 0.1$. The two local ones have
+Note that high-value downweighting is applied only to the objective values $\omega_a$, whereas gradients retain their full spatial weight $\omega'_b = k_h(u_b)$ and are neither capped nor downweighted (although $s_f$ is scaled from capped values); this keeps slope information active across the domain, though poor designs with very steep slopes---such as near resonance peaks on the harmonic beams of Section~\ref{sec:structures}---can exert high leverage on the fitted derivative curves. The global model has $k_h \equiv 1$ and $\lambda_s = 0.1$. The two local ones have
 $k_h(u) = \exp\bigl(-(\rho^2(u) - \rho_0^2)/(2h^2)\bigr) + 10^{-6}$,
 with $h = 0.15$ or $0.05$ and $\lambda_s = 0.01$, where $\rho^2(u)$ is the mean over
 the components of the squared differences between $u$ and the solution of a
@@ -1182,15 +1177,15 @@ box, and $\rho_0^2$ is its smallest value over the union of all value and gradie
 
 \paragraph{Values of the boxes.} In~\eqref{eq:box-fit}, the values are first capped at the median plus twice the distance between the median and the smallest
 value. There are in general more coefficients than boxes solved, which the kernel compensates. With $z_k \in [-1,1]$ the scaled index
-of the interval $k$,
+of the interval $k$ of component~$j$,
 \begin{equation}\label{eq:box-kernel}
-  K_{kk'} = a\,(z_k z_{k'} + z_k^2 z_{k'}^2)
+  (K_j)_{kk'} = a\,(z_k z_{k'} + z_k^2 z_{k'}^2)
   + b\,\mathcal{M}\bigl(|z_k - z_{k'}|/\ell\bigr),
   \qquad
   \mathcal{M}(r) = \bigl(1 + \sqrt5\,r + \tfrac53 r^2\bigr)\,e^{-\sqrt5\,r},
 \end{equation}
 i.e.\ a line and a parabola, and a smooth variation. The triple $(a, b, \ell)$ among $(1, 0, 1)$,
-$(1, 0.1, 1)$, $(1, 1, 0.6)$ and $(0.1, 1, 0.25)$, and $\lambda_b$ among eleven values from $10^{-2}$
+$(1, 0.1, 1)$, $(1, 1, 0.6)$ and $(0.1, 1, 0.25)$ (note that $(1, 0, 1)$ yields a rank-$2$ matrix $K_j$, motivating the pseudoinverse $K_j^{+}$ with $w_j \in \operatorname{range}(K_j)$ in Eq.~\eqref{eq:box-fit}), and $\lambda_b$ among eleven values from $10^{-2}$
 to $10^3$ in geometric progression, are those of least leave-one-out error, computed in closed form after centring the box values and design matrix on the full sample (fixed-mean leave-one-out). Under the Gaussian process model $v \sim \mathcal{GP}(w_0,\, \tau^2 (G + \lambda_b I))$ with Gram matrix $G$, the prior variance scale $\tau^2$ is estimated by maximum likelihood as $\hat\tau^2 = \frac{1}{N} r^\top (G + \lambda_b I)^{-1} r$ from the centred box-value vector $r$ (so that the observation noise variance is $\lambda_b \hat\tau^2$).
 
 \section{Surrogate of the values of the boxes}\label{app:surrogate}
@@ -1299,8 +1294,7 @@ Table~\ref{tab:problems}.
 The settings of the methods are given in Table~\ref{tab:settings}. The gradient-based
 searches use the SLSQP algorithm \citep{kraft1988}, with solver tolerances noted per method in the table. The version retained for each method, among those of
 Section~\ref{sec:protocol}, is the last
-column of the table. The multistart ends with its $50$ searches and the surrogate outside the common frame with its final optimization, after at
-least $2401$ and $2302$ evaluations (median $2402$ for the surrogate, which terminates below $2500$ on all $320$ runs due to its under-used $10n$ reserve); in the interval-count sensitivity study (Table~\ref{tab:intervals}), the five-interval variant also stops before $2500$ evaluations on $13$ of $320$ runs (minimum $1670$). The other methods spend the whole budget.
+column of the table. The multistart ends with its $50$ searches and the surrogate outside the common frame with its final optimization, stopping after $2401$--$2500$ evaluations for the multistart and $2302$--$2499$ (median $2402$, below $2500$ on all $320$ runs due to its under-used $10n$ reserve) for the standalone surrogate; in the interval-count sensitivity study (Table~\ref{tab:intervals}), the five-interval variant also stops before $2500$ evaluations on $13$ of $320$ runs (minimum $1670$). The other methods spend the whole budget.
 
 \begin{table}[htp]
   \centering
@@ -1391,8 +1385,8 @@ exactly without a mixed-integer solver.
 
 \paragraph{Limits.} Three properties of these cuts explain why they guide the choice of the boxes poorly when $f$ has many minima:
 \begin{itemize}
-  \item where the solution of a box is interior and unconstrained, the gradient vanishes, and the cut is the constant
-    $v(\alpha^{(i)})$ before correction: all the other boxes are equivalent;
+  \item whenever the solution of a box is interior to the box along component~$j$ (box bounds inactive, $0 < \xi_j < 1$), KKT stationarity forces the Lagrangian derivative $\partial f / \partial x_j + \nu^\top \partial g / \partial x_j$ to vanish even when problem constraints $g(x) \le 0$ are active; the sensitivity~\eqref{eq:slope-normalized} is zero along that component, and when every component is interior the cut reduces to the constant
+    $v(\alpha^{(i)})$ before correction so all other boxes are equivalent;
   \item where the solution lies on a face, the slope is valid near this face, but is extrapolated by
     Eq.~\eqref{eq:sensitivity-change} to all the intervals, beyond the other minima;
   \item the correction and the margin remove wrong information from the cuts, but add none.
@@ -1410,7 +1404,7 @@ test functions, in $10$ and $20$ variables: the Rastrigin, Ackley, Styblinski--T
 Lunacek functions \citep{jamil2013,lunacek2008}, the first and the third also in rotated
 variables, and the first two also with shifted bounds. Each was run from twenty starting points, with ten intervals per variable,
 $2500$ evaluations, at most ten iterations per sub-problem, and $10n$ evaluations kept for a final local
-optimization, the only search without the bounds of the boxes. Pairwise differences on each function are assessed by paired two-sided Wilcoxon signed-rank tests (ties below $10^{-6}$) at the $5\%$ level with Holm correction across the twelve functions. The results are given in Table~\ref{tab:masters}. The
+optimization, the only search without the bounds of the boxes. Pairwise differences on each function are assessed by paired two-sided Wilcoxon signed-rank tests (ties below $10^{-6}$) at the $5\%$ level with Holm correction across the twelve functions. The results are given in Table~\ref{tab:masters} (where SMT denotes the Surrogate Modeling Toolbox, \citealp{bouhlel2019}). The
 surrogate has the best mean rank. The outer approximation with sensitivity cuts is better than a
 random box near the best one on no function, whichever of three corrections of its cuts is
 used. These two results agree with those of Section~\ref{sec:against-selectors}, and motivated the change of

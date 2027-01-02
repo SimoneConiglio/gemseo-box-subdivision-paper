@@ -8,11 +8,12 @@ the post-optimal sensitivity of a box, an earlier version of the method, carry
 local information that says little about other basins. Cut coefficients
 are derived instead from separable models fitted to all values and gradients computed
 during the local optimizations, at no extra evaluation cost, paired with
-descents without box bounds when progress stalls. Across $32$ problems of $9$ to $20$
-variables in two dimensions ($64$ instances, $320$ runs per method), the
-proposed cuts solve $100\%$ of separable runs and $76\%$ of slightly coupled
-runs, outperforming multistart, two global optimizers, and eight other box
-selection strategies, including a box-level surrogate. An ablation shows that
+descents without box bounds when progress stalls. Across $32$ problems, each
+tested at two dimensionalities ($9$--$10$ and $18$--$20$ variables; $64$
+instances, $320$ runs per method), the proposed cuts solve $100\%$ of separable
+runs and $76\%$ of slightly coupled runs, outperforming multistart, two global
+optimizers, and eight other box selection strategies, including a box-level
+surrogate. An ablation shows that
 most of this gain comes from exploiting values and gradients rather than from
 the form of the cuts. Coordinate-wise local search remains competitive on
 nearly separable problems, and no gain is observed on strongly coupled
