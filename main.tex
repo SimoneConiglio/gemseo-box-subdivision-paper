@@ -318,10 +318,15 @@ could stop the run.
 
 \subsection{Models of the objective}\label{sec:models}
 
-Four models are fitted: three made of splines, and one of the values of the boxes. The way
-in which they are fitted is described here, and their constants are given in Appendix~\ref{app:models}.
+Two models provide the coefficients of the cuts. The \emph{splines} describe the objective $f$ at every point, from all the
+values and gradients computed; they are fitted at three scales. The \emph{model of the boxes} describes the value $v$ of a
+box, from one value per box. The former receives more information, whereas the latter learns directly the quantity which the master problem
+minimizes, from which the sum of the minima of the splines departs when the variables interact. Since neither is the best for every objective, the predictions are
+compared during the run and the most accurate model is used first (Section~\ref{sec:selection}), in the spirit of the ensembles
+of surrogates \citep{goel2007}. The way
+in which the models are fitted is described here, and their constants are given in Appendix~\ref{app:models}.
 
-\paragraph{Unknowns.} Each curve is a cubic spline with six uniform pieces per interval,
+\paragraph{Splines: unknowns.} Each curve is a cubic spline with six uniform pieces per interval,
 $\phi_j(t) = w_j^\top B_j(t)$, where $B_j$ gathers $6m_j + 3$ fixed B-splines. Only the
 coefficients $w_j$ are unknown, i.e.\ $63$ per variable for ten intervals.
 
@@ -343,14 +348,14 @@ $D_2$ takes the second differences of the coefficients. The penalty prevents
 oscillations between the points and extends the curves smoothly where there are no data. Since the criterion is
 quadratic, the fit is not iterative: it is the solution of one linear system.
 
-\paragraph{Weights.} The weights $\omega_a$ decrease for the highest values, which would otherwise
-drive the fit away from the good designs. Three spline models differ by the other part of the
-weights. The \emph{global} one weights all the points alike. The two \emph{local} ones, of different
-widths, give more weight to the points close to the solution of a box, and are fitted around each of the three best boxes: a
+\paragraph{Weights and scales.} The weights $\omega_a$ decrease for the highest values, which would otherwise
+drive the fit away from the good designs. The three scales are three settings of the same model, which differ by the other part of the
+weights and by the penalty $\lambda$. At the \emph{global} scale, all the points are weighted alike. At the two \emph{local} ones, of different
+widths, the points close to the solution of a box have more weight, and a fit is made around each of the three best boxes: a
 separable model may hold in a neighbourhood where it does not hold in the whole
 space.
 
-\paragraph{Values of the boxes.} The fourth model ignores what happens inside the boxes. It has one coefficient per
+\paragraph{Model of the boxes.} The second model ignores what happens inside the boxes. It has one coefficient per
 interval, as the cuts themselves, and is fitted to the values of the boxes only:
 \begin{equation}\label{eq:box-fit}
   \min_{w,\,w_0}\ \sum_i \bigl(w_0 + w^\top\alpha^{(i)} - v^{(i)}\bigr)^2
@@ -389,13 +394,13 @@ from the first iteration, but not the interactions between variables, which the 
 \paragraph{Probes.} Each iteration selects four boxes, by four master problems with
 different cuts:
 \begin{enumerate}
-  \item the cuts of the best model, that with the least median error of
+  \item the cuts of the most accurate among the splines at each scale and the model of the boxes, i.e.\ that with the least median error of
     prediction over the last $20$ boxes solved, its prediction being the value of the cut
     written at the best box;
   \item the cuts of the model of the boxes, lowered by one standard deviation;
   \item the same, lowered by two standard deviations, with the correction below
     multiplied by $\theta = 0.3$;
-  \item the cuts of one of the three other models, in turn, with the full
+  \item the cuts of one of the three others, in turn, with the full
     correction, $\theta = 1$.
 \end{enumerate}
 
@@ -472,7 +477,7 @@ the boxes contains no random number.
           \State run it, and assign its result to the box where it ends
         \EndWhile
       \EndIf
-      \State fit the spline models~\eqref{eq:spline-fit} and the model of the
+      \State fit the splines~\eqref{eq:spline-fit} at each scale and the model of the
         boxes~\eqref{eq:box-fit}
       \For{each of the four probes}
         \State write its cuts at the $40$ best boxes
@@ -1021,6 +1026,17 @@ $0.015$~s added by the method. The search one variable at a time should then be 
 a multistart is simpler, and nothing in these results favours the boxes. The rank correlation between the
 predicted and the computed values of the boxes, available during the run at no cost,
 indicates whether the cuts inform the choice.
+
+\paragraph{A general use of outer approximation.} In this method, outer approximation is a means of exploiting a
+prediction, rather than a source of linearizations. Any model which gives one number per interval can provide the cuts: the splines
+and the model of the boxes are two examples, and the surrogate of Appendix~\ref{app:surrogate}, which includes an interaction term, is itself minimized
+by outer approximation. The linearity of the cuts is less restrictive than it seems. The master problem minimizes the maximum of
+cuts written at different boxes, which is not separable even if each of them is; and a term of interaction between two
+variables can be kept linear, at the price of one additional variable per pair of intervals. The separability comes from
+the models chosen here more than from the master problem. The results do not show, however, that the mixed-integer solver itself
+is a source of gain on problems without constraints: replaced by a local search, in the study version of the code, it gives a close area
+($47.1$ against $48.0$), and the gain comes from the information carried by the cuts. Its interest would rather lie in
+problems where the choice of the boxes is subject to constraints, which remains to be studied.
 
 \paragraph{Limitations.}
 (i) The fitted cuts use every value and gradient, and start the sub-problems at the
