@@ -9,7 +9,7 @@
 
 # À faire
 
-État au 1er janvier 2027, 21 h 35 CET. « Code » désigne le dépôt
+État au 2 janvier 2027. « Code » désigne le dépôt
 `gemseo-box-subdivision`. Le papier présente maintenant l'approximation
 extérieure à coupes ajustées ; le surrogate est une méthode comparée.
 
@@ -21,10 +21,10 @@ extérieure à coupes ajustées ; le surrogate est une méthode comparée.
       affirment que l'auteur a vérifié les résultats et le texte.
 - [ ] Ouvrir ou non une PR de `rewrite/box-subdivision` vers `main`, et décider du
       sort de la PR #2 (`review/author-remarks-2`), antérieure à la réécriture.
-- [ ] Garder ou supprimer `response_to_review*.md` et `review_round3.md`, qui
-      concernent l'ancienne version.
-- [ ] Compiler avec `sn-jnl.cls` avant la soumission (contrôlé seulement avec la
-      classe `article`).
+- [x] `response_to_review*.md` et `review_round3.md` supprimés (obsolètes après
+      la réécriture).
+- [x] Compilation avec `sn-jnl.cls` (version déc. 2024) et `sn-basic.bst`
+      contrôlée (0 erreur, 0 avertissement BibTeX, 0 Overfull `\hbox`).
 
 ## 2. Résultats qui manquent
 
@@ -49,7 +49,8 @@ extérieure à coupes ajustées ; le surrogate est une méthode comparée.
       n'existe pas encore (branche `release/2.0.0`). Idéalement, DOI Zenodo.
 - [ ] Mettre la branche `feat/integrated-cuts` (problèmes, protocoles, runs) à un
       endroit durable, ou l'intégrer à la version : le papier y renvoie par son nom.
-- [ ] `REPLICATION.md` décrit encore les tableaux de l'ancien papier.
+- [x] `REPLICATION.md` mis à jour pour la version `2.0.0` et le manuscrit réécrit
+      (branche `release/2.0.0`).
 - [ ] Corriger dans GGP le gradient de la contrainte mécanique, faux dans la
       partie vide du domaine (corrigé seulement dans `screen_stress.py`).
 - [ ] Décider du sort de la PR #53 (ablations).
