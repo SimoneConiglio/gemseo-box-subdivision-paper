@@ -440,22 +440,31 @@ has a feasible design.
 
 \subsection{Descents without the bounds of the boxes}\label{sec:descents}
 
-A box may stop a local optimization at one of its faces while the objective still decreases
-beyond it. Where an iteration has not improved the best value, by a relative $10^{-6}$, the
-optimizer is run again from the solution of a box, within the bounds $[L, U]$ and
-with the constraints of the problem, but without the bounds of the box. The
-result is assigned to the box in which it ends, and replaces its value if it is better. The values and
-gradients computed on the way are added to the data of the models. The starting
-solutions are taken in the following order, none of them twice:
+\paragraph{Purpose.} The faces of the boxes are arbitrary: a minimum may lie just beyond one of them. The local
+optimization of the box then stops at this face, although the objective still decreases on the other side. Moreover, a few
+iterations per box are enough to compare the boxes, but not to converge accurately. The boxes are therefore used to explore the
+design space, and \emph{descents} to complete the local optimizations. A descent runs the optimizer again from the solution of
+a box, within the bounds $[L, U]$ and with the constraints of the problem, but without the bounds of the
+box. Its result is assigned to the box in which it ends, and replaces the value of this box if it is better. The values and
+gradients computed on the way are added to the data of the models.
+
+\paragraph{When.} Descents are run only after an iteration which has not improved the best value, by more than a relative
+$10^{-6}$. As long as the selection of the boxes makes progress, no evaluation is spent on them.
+
+\paragraph{From where.} The starting solutions are taken in the following order, none of them twice:
 \begin{enumerate}
-  \item the best solution;
-  \item then, from the best box to the worst, the first solution which lies on a face shared with another box,
-    the gradient pushing it outwards, and at a distance of at least
-    $0.25\sqrt{n_c}$ from every better solution, a
-    condition similar to that of multilevel single linkage \citep{rinnooykan1987}. Such a descent is run only while the share of the
-    evaluations spent in descents is below $G_d/(G_d + G_b)$, where $G_d$ and $G_b$ count
-    the improvements of the best value due to the descents and to the boxes, both starting at one.
+  \item the best solution known;
+  \item then, from the best box to the worst, the first solution which fulfils two conditions. It lies on a face shared with another box
+    and the objective decreases outwards, which shows that the box has stopped the optimization; and
+    it is at a distance of at least $0.25\sqrt{n_c}$, a quarter of the diagonal of the unit cube, from every better solution, which
+    avoids a return to a basin already found. The second condition is similar to that of multilevel single linkage
+    \citep{rinnooykan1987}.
 \end{enumerate}
+
+\paragraph{How many.} The descents of the second kind share the budget with the boxes according to their respective
+successes. Let $G_d$ and $G_b$ be the numbers of improvements of the best value due to the descents and to the boxes, both starting at one. A
+descent is run only while the share of the evaluations already spent in descents is below $G_d/(G_d + G_b)$. This share is thus one half at
+the beginning; after three improvements by descents and one by a box, for instance, it is $4/6$.
 
 \subsection{Algorithm, stopping and implementation}\label{sec:algorithm}
 
