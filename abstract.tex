@@ -1,21 +1,22 @@
-A bi-level heuristic is proposed for multimodal design optimization with local
-gradient-based solvers. The design space is partitioned into a Cartesian grid
-of boxes encoded by one categorical variable per component. A mixed-integer
-master selects boxes from cuts whose slopes come from post-optimal sensitivity
-analysis, and a local optimizer solves each box. Cuts invalid for a non-convex
-value function are lowered by a convexity margin swept over parallel probes
-rather than calibrated. Three questions are examined on ten analytic functions
-in two to one hundred dimensions. First, the master selects better boxes than
-random choice when boxes outnumber affordable sub-problems. Second, with up to
-2500 evaluations, the method is compared against multistart, CMA-ES, DIRECT,
-DIRMIN, MLSL, tunneling, EGO, TuRBO-1 and gradient-enhanced Kriging
-(GEKPLS-EGO). It beats every baseline except DIRMIN on Styblinski--Tang (10D,
-20D) and Lunacek (10D), and beats all baselines on 5D Rastrigin, Schwefel and
-Michalewicz and 10D rotated Styblinski--Tang (19/20 vs.\ at most 9/20 for
-CMA-ES and 0/20 for DIRMIN, TuRBO-1 and GEKPLS-EGO), whereas DIRMIN relies on
-domain-centre proximity and fails under shifted or mirrored bounds; this
-requires a basin-adapted density, and baselines remain better on Ackley and
-locally easy functions. Third, on $10^{3}$-scaled Rastrigin, the swept margin
-reaches 20/20 (2D) and 8/20 (5D), vs.\ 8/20 and 4/20 for an unscaled calibrated
-margin. On a 108-variable topology optimization problem, single runs of the
-method, multistart and tunneling agree within 1.1\% in compliance.
+Gradient-based optimizers are efficient for structural and multidisciplinary
+design, but on multimodal problems their solution depends on the starting point.
+In this paper, selecting a basin of attraction is formulated as an integer
+problem. The design space is partitioned into boxes, the value of a box is the
+result of a local optimization within it, and boxes are selected by outer
+approximation through a mixed-integer linear master problem. Cuts built from
+the post-optimal sensitivity of a box, an earlier version of the method, carry
+local information that says little about other basins. Cut coefficients
+are derived instead from separable models fitted to all values and gradients computed
+during the local optimizations, at no extra evaluation cost, paired with
+descents without box bounds when progress stalls. Across $32$ problems, each
+tested at two dimensionalities ($9$--$10$ and $18$--$20$ variables; $64$
+instances, $320$ runs per method), the proposed cuts solve $100\%$ of separable
+runs and $76\%$ of slightly coupled runs, outperforming multistart, two global
+optimizers, and eight other box selection strategies, including a box-level
+surrogate. An ablation shows that
+most of this gain comes from exploiting values and gradients rather than from
+the form of the cuts. Coordinate-wise local search remains competitive on
+nearly separable problems, and no gain is observed on strongly coupled
+objectives, including coupled structural benchmarks (harmonic beams and
+frequency-constrained domes). The method is therefore suited to expensive,
+nearly separable problems for which gradients are available.
