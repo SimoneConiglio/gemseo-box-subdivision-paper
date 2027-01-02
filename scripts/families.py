@@ -24,6 +24,7 @@ from __future__ import annotations
 import collections
 import gzip
 import importlib.util
+import itertools
 import json
 import sys
 import types
@@ -202,6 +203,13 @@ def difference(ours: str, other: str, level: float) -> np.ndarray:
     return np.concatenate([by_family(delta)[:, None], ends], axis=1)
 
 
+def permutation(ours: str, other: str, names: list[str]) -> float:
+    """Return the exact two-sided p-value of the difference of area, over the signs."""
+    delta = np.array([SCORES[ours][p][0] - SCORES[other][p][0] for p in names])
+    signs = np.array(list(itertools.product((1, -1), repeat=len(delta))))
+    return float((abs(signs @ delta) >= abs(delta.sum()) - 1e-9).mean())
+
+
 def whole(x: float) -> int:
     """Round to the nearest integer, halves upwards."""
     return int(np.floor(x + 0.5 + 1e-9))
@@ -217,7 +225,7 @@ def write(name: str, lines: list[str]) -> None:
     (ROOT / "tables" / f"{name}.tex").write_text("".join(f"{x} \\\\\n" for x in lines))
 
 
-data: dict = {"versions": VERSIONS, "means": {}, "differences": {}, "problems": {}}
+data: dict = {"versions": VERSIONS, "means": {}, "differences": {}, "permutations": {}, "problems": {}}
 for table, methods, level in (
     ("families", METHODS, 0.05),
     ("pilots", PILOTS, 0.05 / 8),
@@ -243,6 +251,10 @@ for table, methods, level in (
         if m != ours:
             d = difference(VERSIONS[ours], v, level)
             data["differences"][f"{table}:{m}"] = d.round(3).tolist()
+            data["permutations"][f"{table}:{m}"] = {
+                family: round(permutation(VERSIONS[ours], v, names), 4)
+                for family, names in FAMILIES.items()
+            }
             # The two lines of a method: the difference, then its interval.
             bold = lambda c: rf"\textbf{{{c[0, 0]:+.1f}}}" if c[1, 0] > 0 else f"{c[0, 0]:+.1f}"  # noqa: E731
             differences.append(

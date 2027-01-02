@@ -3503,6 +3503,86 @@
    ]
   ]
  },
+ "permutations": {
+  "families:coordinate": {
+   "separable": 0.6719,
+   "slight": 0.3594,
+   "rotated": 0.125,
+   "other": 0.5234
+  },
+  "families:gp": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.125,
+   "other": 0.6875
+  },
+  "families:dirmin_paired": {
+   "separable": 0.0078,
+   "slight": 0.0547,
+   "rotated": 0.125,
+   "other": 0.8438
+  },
+  "families:multistart": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.375,
+   "other": 0.875
+  },
+  "families:ipop_cmaes": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.25,
+   "other": 0.0156
+  },
+  "pilots:gpseq": {
+   "separable": 0.0078,
+   "slight": 0.0234,
+   "rotated": 0.25,
+   "other": 0.7031
+  },
+  "pilots:near": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.375,
+   "other": 0.5469
+  },
+  "pilots:rbfopt": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.375,
+   "other": 0.3359
+  },
+  "pilots:classic": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.875,
+   "other": 0.25
+  },
+  "pilots:uniform": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.875,
+   "other": 0.1875
+  },
+  "pilots:smac": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.875,
+   "other": 0.6406
+  },
+  "pilots:cmawm": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.625,
+   "other": 0.8438
+  },
+  "pilots:nomad": {
+   "separable": 0.0078,
+   "slight": 0.0078,
+   "rotated": 0.375,
+   "other": 0.0469
+  }
+ },
  "problems": {
   "sines_separable": {
    "oa": [

@@ -5,10 +5,10 @@ problem. The design space is partitioned into boxes, the value of a box is the
 result of a local optimization within it, and boxes are selected by outer
 approximation through a mixed-integer linear master problem. Cuts built from
 the post-optimal sensitivity of a box, an earlier version of the method, carry
-local information that says little about other basins. We instead derive cut
-coefficients from separable models fitted to all values and gradients computed
+local information that says little about other basins. Cut coefficients
+are derived instead from separable models fitted to all values and gradients computed
 during the local optimizations, at no extra evaluation cost, paired with
-unbounded descents when progress stalls. Across $32$ problems of $9$ to $20$
+descents without box bounds when progress stalls. Across $32$ problems of $9$ to $20$
 variables in two dimensions ($64$ instances, $320$ runs per method), the
 proposed cuts solve $100\%$ of separable runs and $76\%$ of slightly coupled
 runs, outperforming multistart, two global optimizers, and eight other box
@@ -18,4 +18,4 @@ the form of the cuts. Coordinate-wise local search remains competitive on
 nearly separable problems, and no gain is observed on strongly coupled
 objectives, including coupled structural benchmarks (harmonic beams and
 frequency-constrained domes). The method is therefore suited to expensive,
-nearly separable problems with inexpensive gradients.
+nearly separable problems for which gradients are available.

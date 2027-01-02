@@ -164,7 +164,7 @@ The contributions are the following:
 \begin{itemize}
   \item an outer approximation for continuous multimodal problems, first with sensitivity cuts
     (Appendix~\ref{app:sensitivity}), whose limits are analysed, then with cuts whose coefficients are read on models
-    fitted to every value and gradient computed in the sub-problems, paired with unbounded descents when progress stalls and requiring neither a trust
+    fitted to every value and gradient computed in the sub-problems, paired with descents without box bounds when progress stalls and requiring neither a trust
     region nor a convexity margin (Sections~\ref{sec:method} and~\ref{sec:oa});
   \item a comparison with global optimizers and with other strategies for selecting the boxes,
     on $32$ problems ranging from separable to strongly coupled objectives, with hypotheses stated
@@ -231,8 +231,8 @@ method is a heuristic and provides no optimality gap.
   \snfit{\input{figures/bilevel.tex}}
   \caption{Exchanges between the master problem, which selects a box by means of the
     fitted cuts $\eta \ge C_i(\alpha)$ (Eqs.~\eqref{eq:fitted-cut} and~\eqref{eq:correction}),
-    the box sub-problem, which returns the local optimum in this box, and the unbounded
-    descents triggered when an iteration does not improve the best value
+    the box sub-problem, which returns the local optimum in this box, and the
+    descents without box bounds triggered when an iteration does not improve the best value
     (Section~\ref{sec:descents}). The fitted cuts use every value and gradient computed
     in the sub-problems and descents (red).}
   \label{fig:bilevel}
@@ -452,7 +452,7 @@ the position given by the cut which is active there (or at the centre of the box
 
 The constraints $g$ are handled by the local optimizer, in the boxes and in the
 descents. A box whose result is not feasible is ranked after the feasible ones,
-by its violation. Note that in the current implementation, the splines and the
+by its violation. In the current implementation, the splines and the
 model of the boxes are fitted to all evaluated points and boxes---including
 infeasible ones---using their raw objective values $f$ without violation
 penalization; an infeasible region with low objective values can therefore
@@ -462,10 +462,7 @@ inequality constraint may be declared in the master problem (version~2.0.0 does
 not yet support equality constraints or multiple inequality constraints at the
 master level). A model with one coefficient per interval is then fitted to the
 violations by~\eqref{eq:box-fit}, and the highest of its parallel cuts is
-required not to exceed zero; this master-level constraint option remains
-experimental and proved too slow and overly restrictive on the dome development
-runs (Section~\ref{sec:structures}), leaving only $5$ to $25$ feasible boxes out
-of about $350$ on the $16$-variable dome. Alternatively, the violation is
+required not to exceed zero. This option remains experimental. Alternatively, the violation is
 introduced as an unsubdivided continuous slack variable penalized in the
 objective, so that every box admits a feasible design.
 
@@ -583,7 +580,7 @@ uses.
     each hyper-rectangle divided, the first one being run from the starting point.
   \item \emph{IPOP-CMA-ES} \citep{auger2005}, which uses no gradient.
 \end{itemize}
-The \emph{surrogate} is also run outside the common frame, with its own standalone driver and settings: two Latin hypercube designs, sub-problems capped at ten objective evaluations (and ten iterations) with local box-width scaling, adaptive unbounded descents run from the start (initial budget share $0.5$, distance filter $0.25\sqrt{n_c}$, without waiting for stagnation), and $10n$ evaluations reserved for a final local optimization. The
+The \emph{surrogate} is also run outside the common frame, with its own standalone driver and settings: two Latin hypercube designs, sub-problems capped at ten objective evaluations (and ten iterations) with local box-width scaling, adaptive descents without box bounds run from the start (initial budget share $0.5$, distance filter $0.25\sqrt{n_c}$, without waiting for stagnation), and $10n$ evaluations reserved for a final local optimization. The
 settings are given in Appendix~\ref{app:settings}.
 
 %% ---------------------------------------------------------------------------
@@ -623,7 +620,7 @@ solved as a function of the number of evaluations. The area under it, in percent
 budget, accounts for both the success and the speed, and is the main measure. Differences of area are given in points,
 with intervals obtained by a percentile bootstrap with $20\,000$ draws over the problems
 \citep{efron1979}; the two dimensions of a problem (weighted equally), and the three forms of a same sum, are drawn
-together. The mean over the problems is the mean of the four families. Because each family has only $N = 8$ problems, percentile bootstrap intervals at extreme levels ($99.4\%$ in Table~\ref{tab:pilots} and $98.75\%$ in Table~\ref{tab:intervals}) can under-cover in the tails; as a non-parametric sensitivity check, we also computed exact two-sided sign-permutation $p$-values over all $2^8 = 256$ sign assignments (smallest attainable value $2/256 = 0.0078$, attained when all eight problems agree in sign), which corroborate the headline advantages on the separable family ($p = 0.0078$ against every rival except one variable at a time) and on slight coupling against the surrogate, multistart and IPOP-CMA-ES ($p = 0.0078$; $p = 0.055$ against DIRMIN, $p = 0.023$ against the common-frame surrogate).
+together. The mean over the problems is the mean of the four families. Because each family has only $N = 8$ problems, percentile bootstrap intervals at extreme levels ($99.4\%$ in Table~\ref{tab:pilots} and $98.75\%$ in Table~\ref{tab:intervals}) can under-cover in the tails; as a non-parametric sensitivity check, exact two-sided sign-permutation $p$-values were also computed over all $2^8 = 256$ sign assignments (smallest attainable value $2/256 = 0.0078$, attained when all eight problems agree in sign), which corroborate the headline advantages on the separable family ($p = 0.0078$ against every rival except one variable at a time) and on slight coupling against the surrogate, multistart and IPOP-CMA-ES ($p = 0.0078$; $p = 0.055$ against DIRMIN, above the usual level, $p = 0.023$ against the common-frame surrogate).
 
 \paragraph{Hypotheses.} Four hypotheses were stated before any run
 on these problems, each to be confirmed or rejected as a whole. They bear on the area
@@ -637,14 +634,14 @@ of the fitted cuts, with intervals at $95\%$:
     more than five points;
   \item over the four families, they are better than every method.
 \end{enumerate}
-Within each compound hypothesis, all constituent conditions must hold simultaneously, so the intersection--union principle controls the per-hypothesis error rate at $5\%$ without splitting the level across its internal clauses; no family-wise adjustment was applied across the four hypotheses (only Hypothesis~1 is confirmed) or across the five post-hoc ablation hypotheses below. The comparisons with the other selection rules, in the common frame, were planned without a hypothesis, with
+Within each compound hypothesis, all constituent conditions must hold simultaneously, so the intersection--union principle controls the per-hypothesis error rate at $5\%$ without splitting the level across its internal clauses; no family-wise adjustment was applied across the four hypotheses (only Hypothesis~1 is confirmed) or across the five hypotheses of the ablation study, which were stated after the main comparison but before the runs of the ablation. The comparisons with the other selection rules, in the common frame, were planned without a hypothesis, with
 intervals at the level $1 - 0.05/8$, i.e.\ $99.4\%$, for the eight comparisons.
 
 \paragraph{Two versions of the other methods.} The local optimizer depends on the
 scale of the objective. Every method without boxes except IPOP-CMA-ES, and the surrogate, is therefore run
 twice, with and without a scaling of the objective by its first
 gradient, and the search one variable at a time with two numbers of samples. The version with
-the largest area over these problems is retained. Because the fitted cuts are run with a single unscaled setting, this selection is conservative for establishing their superiority (Hypotheses~1, 2 and~4), but acts against them in the non-inferiority checks (Hypothesis~3).
+the largest area over these problems is retained. The fitted cuts are run with a single unscaled setting. This selection therefore favours the other methods, for the superiority (Hypotheses~1, 2 and~4) as for the non-inferiority (Hypothesis~3).
 
 \paragraph{Development of the fitted cuts.} The mechanisms and the constants of Section~\ref{sec:oa} were chosen on
 $32$ other problems, $24$ analytic functions and $8$ beams, of which ten analytic ones are separable
@@ -1034,7 +1031,7 @@ since the first one exceeded $1500$~s per run.
 optimization problem. With the surrogate, on a short cantilever with $108$ geometric variables
 \citep{coniglio2020}, over five paired repetitions the median compliances are $82.11$ with four
 boxes per iteration and $82.35$ with nine, against $81.94$ for random boxes near the best one
-(exact two-sided Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). Note that with $n = 5$
+(exact two-sided Wilcoxon signed-rank tests, $p = 0.63$ and $0.19$). With $n = 5$
 paired repetitions the smallest attainable two-sided $p$-value is $2 \times (1/2)^5 = 0.0625$, so
 this comparison has zero statistical power at the $5\%$ level and simply shows negligible observed
 median differences. The behaviour of the fitted cuts on this class of problems remains to be
@@ -1135,7 +1132,7 @@ The author declares no competing interests.
 The method is available in the open-source package \code{gemseo-box-subdivision},
 version~2.0.0 \citep{boxsubdivision}, under the LGPL-3.0 licence. The problems, the compared methods, the
 protocols written before the runs and the raw results of the runs of Section~\ref{sec:results} are in the directory \code{benchmarks/integrated} of its
-repository (branch \code{feat/integrated-cuts}, commit \code{706dfab}, to be archived with release~2.0.0), and those of Appendix~\ref{app:masters} and of the cantilever in the other
+repository (branch \code{feat/integrated-cuts}, commit \code{706dfab}), and those of Appendix~\ref{app:masters} and of the cantilever in the other
 directories of \code{benchmarks}; the companion \code{REPLICATION.md} documents the exact commands. The tables and figures by family, the cut illustration and the spline timing benchmarks are generated from
 these files by the scripts \code{scripts/families.py}, \code{scripts/fitted\_cut.py} and \code{scripts/spline\_cost.py}, which accompany the source of this article.
 
@@ -1227,7 +1224,7 @@ trained on one value per box and describes the box only by its indices. Outside 
 common frame (run via the standalone scripts \code{benchmarks/release/}\code{algorithm.py}
 and \code{benchmarks/}\code{surrogate\_master.py}), the first boxes form two Latin hypercube designs,
 the sub-problems are capped at ten objective evaluations (and ten iterations) with local
-box-width scaling, adaptive unbounded descents are run from the start (initial budget share
+box-width scaling, adaptive descents without box bounds are run from the start (initial budget share
 $0.5$, distance filter $0.25\sqrt{n_c}$, without waiting for stagnation), and the last $10\,n$
 evaluations are kept for a final local optimization.
 
@@ -1318,7 +1315,7 @@ least $2401$ and $2302$ evaluations (median $2402$ for the surrogate, which term
     \midrule
     OA, fitted cuts & package version~2.0.0: ten intervals, one Latin hypercube design, \code{sub\_problem\_max\_iter = 6} SLSQP iterations per sub-problem (GEMSEO defaults), four boxes per iteration; descents of at most $1000$ iterations & single \\\addlinespace[2pt]
     one variable at a time & $10$ or $20$ evenly spaced samples with a random offset, bounded Brent search of ten iterations, SLSQP (\code{ftol = 1e-12}, \code{maxiter = 200}) after each cycle, restart after two cycles without improvement & $10$ samples, not scaled \\\addlinespace[2pt]
-    surrogate & standalone driver: ten intervals, two Latin hypercube designs, sub-problems capped at ten objective evaluations (\code{maxiter = 10}) with local box-width scaling, four boxes per iteration, adaptive unbounded descents from the start (share $0.5$, distance $0.25\sqrt{n_c}$), final optimization with $10n$ evaluations & scaled \\\addlinespace[2pt]
+    surrogate & standalone driver: ten intervals, two Latin hypercube designs, sub-problems capped at ten objective evaluations (\code{maxiter = 10}) with local box-width scaling, four boxes per iteration, adaptive descents without box bounds from the start (share $0.5$, distance $0.25\sqrt{n_c}$), final optimization with $10n$ evaluations & scaled \\\addlinespace[2pt]
     DIRMIN & trisection of DIRECT; first local search from the starting point; SLSQP with \code{maxiter = 100}, \code{ftol = 1e-8} & scaled \\\addlinespace[2pt]
     multistart & $50$ starting points from a Latin hypercube design & not scaled \\\addlinespace[2pt]
     IPOP-CMA-ES & implementation of \citet{hansen2016} via \code{pycma} \citep{hansen2019pycma}; initial standard deviation of a quarter of the range; restarts with a doubled population & single \\\addlinespace[2pt]
@@ -1333,7 +1330,7 @@ The mechanisms of Section~\ref{sec:oa} were selected on the $32$ development
 problems, with three starting points, i.e.\ $96$ runs. In Table~\ref{tab:ablation}, one mechanism is
 removed at a time from the version which was then the reference. The splines and the
 descents contribute most. The trust region on the number of variables changed
-brought nothing and was dropped; the lowering by the deviation brings $2.6$ points of area and the local splines less than one. Notice that the package version without trust region scores slightly below the study script on these development problems ($38.8$ vs $40.7$), whereas it scores slightly above on the four test families ($48.0$ vs $47.1$): beyond replacing the local-search master by HiGHS, the package limits SLSQP iterations rather than objective evaluations per box and uses the box-normalized active-face tolerance and descent loop described in Section~\ref{sec:against-selectors}, spending slightly more evaluations per box on smooth development functions while aiding convergence on harder rotated instances. These
+brought nothing and was dropped; the lowering by the deviation brings $2.6$ points of area and the local splines less than one. The package, without trust region, has a slightly smaller area than the study script on these development problems ($38.8$ against $40.7$) and a slightly larger one on the four test families ($48.0$ against $47.1$). The two codes differ by the points listed in Section~\ref{sec:against-selectors}, whose separate effects were not measured. These
 differences were measured on the problems used to make the choices, with no interval, and are
 given as a description of the development, not as a test.
 

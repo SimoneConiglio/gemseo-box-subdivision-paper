@@ -1,4 +1,4 @@
-% Exchanges between the master problem, box sub-problems, and unbounded descents (Fig. bilevel).
+% Exchanges between the master problem, box sub-problems, and descents without box bounds (Fig. bilevel).
 \begin{tikzpicture}[
     font=\footnotesize,
     level/.style={draw, thick, align=center,
@@ -29,8 +29,8 @@
   \node[below=1.5mm of sub, font=\footnotesize\itshape] (caps)
     {exploitation: optimization in the box};
   \node[descent, minimum width=12.4cm, below=12mm of $(capm.south)!0.5!(caps.south)$] (desc) {%
-    \textbf{Unbounded descent} (when an iteration does not improve the best value)\\[2pt]
-    $\min_{x}\ f(x)$ s.t.\ $g(x) \le 0$,\ $L \le x \le U$ (no box bounds), from best unvisited box};
+    \textbf{Descent without box bounds} (when an iteration does not improve the best value)\\[2pt]
+    $\min_{x}\ f(x)$ s.t.\ $g(x) \le 0$,\ $L \le x \le U$, from best unvisited box};
   \draw[flow, dashed] (caps.south) --
     node[midway, right=2pt] {stagnation / active face} (caps.south |- desc.north);
   \draw[flow, figred, dashed] (capm.south |- desc.north) --
