@@ -1,7 +1,7 @@
 # Copyright 2026 Simone Coniglio
 # This work is licensed under the Creative Commons Attribution-ShareAlike 4.0
 # International License, http://creativecommons.org/licenses/by-sa/4.0/
-"""Draw the coefficients of a fitted cut and of a classic one: an illustration, not a result.
+"""Draw the coefficients of a fitted cut and of a sensitivity cut: an illustration, not a result.
 
 Usage: ``python scripts/fitted_cut.py <integrated> <package>``, with ``<integrated>`` as for
 ``families.py`` and ``<package>`` the directory ``src`` of the branch ``release/2.0.0``.
@@ -144,7 +144,7 @@ for j, axis in enumerate(axes[:2]):
         marker="o",
         ms=3.5,
         mfc="white",
-        label="classic coefficients",
+        label="sensitivity coefficients",
     )
     bottom = min(true.min(), (minima[j] - zero).min()) - 0.9
     points = np.array(memory.positions)[:, j]

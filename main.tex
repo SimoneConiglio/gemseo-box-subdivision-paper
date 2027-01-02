@@ -127,8 +127,9 @@ boxes. The choice of a basin is thus turned into an integer problem. With one
 one-hot variable per design component, five components in ten intervals give
 $10^5$ boxes but only $50$ binary variables, and the boxes are never enumerated.
 
-The difficulty lies in the cuts. The classic ones are written from the post-optimal
-sensitivity of a box, which is available without additional evaluations. It
+The difficulty lies in the cuts. For categorical choices, they are written from the post-optimal
+sensitivity of the sub-problem \citep{barjhoux2022}. The transposition of these cuts to the boxes of a continuous
+design space, called here the \emph{sensitivity cuts}, is the first version of the method, and requires no additional evaluation. The sensitivity
 describes, however, how the value of the box varies near its solution, whereas the
 master problem uses it at all the other boxes, which contain other minima. An
 integer problem with costly evaluations may also be given to a surrogate model or to
@@ -137,7 +138,7 @@ one of the solvers reviewed by \citet{ploskas2021}, such as RBFOpt
 with margin \citep{hamano2022}; these solvers receive one value per box, although
 a local optimization computes many values and gradients inside it.
 
-In this paper, the cuts are fitted to all of these values and gradients. A separable
+In the second version, which is the method proposed, the cuts are fitted to all of these values and gradients. A separable
 model of the objective, i.e.\ a sum of functions of one variable, is learned from the
 points computed by the local optimizations, and the minimum of each of these functions
 over an interval gives the coefficient of this interval in a linear cut. The master problem
@@ -151,8 +152,9 @@ comparison, as are a multistart and a random choice of the boxes.
 
 The contributions are the following:
 \begin{itemize}
-  \item an outer approximation for continuous multimodal problems, whose cuts are
-    fitted to every value and gradient computed in the sub-problems, and which needs neither a trust
+  \item an outer approximation for continuous multimodal problems, first with sensitivity cuts
+    (Appendix~\ref{app:sensitivity}), whose limits are analysed, then with cuts
+    fitted to every value and gradient computed in the sub-problems, which need neither a trust
     region nor a convexity margin (Sections~\ref{sec:method} and~\ref{sec:oa});
   \item a comparison with global optimizers and with other strategies for selecting the boxes,
     on $32$ problems ranging from separable to strongly coupled objectives, with hypotheses stated
@@ -239,28 +241,24 @@ component have the same width $1/m_j$.
 %% ---------------------------------------------------------------------------
 \section{Outer approximation with fitted cuts}\label{sec:oa}
 
-\subsection{Starting point: the classic cuts}\label{sec:classic}
+\subsection{Master problem and sensitivity cuts}\label{sec:classic}
 
-After the solution of $N$ sub-problems, the master problem of OA is
+After the solution of $N$ sub-problems, the master problem of OA \citep{duran1986,fletcher1994} is
 \begin{equation}\label{eq:master}
   \min_{\alpha,\,\eta}\ \eta
   \quad\text{s.t.}\quad
   \eta \ge v(\alpha^{(i)}) + s^{(i)\top}\bigl(\alpha - \alpha^{(i)}\bigr),
   \quad i = 1, \dots, N,
 \end{equation}
-over the one-hot vectors of the boxes not yet solved, where $s^{(i)}$ is the
-sensitivity~\eqref{eq:slope-normalized} at the box $\alpha^{(i)}$. Where the solution
-of the box is interior and unconstrained, the derivative of $f$
-vanishes and the cut is the constant $v(\alpha^{(i)})$: it says nothing of the other
-boxes. Where the solution lies on a face, the cut extrapolates to all the
-intervals a slope valid near this face. Since $v$ is not convex, a cut may also lie
-above the value of another box. The usual corrections lower it: in the
-Hamming correction used here for the classic cuts, $s^{(i)}$ is replaced by
-$s^{(i)} + t_i\,\alpha^{(i)}$, with the least $t_i \ge 0$ for which the cut passes
-below the boxes solved, up to a margin, and the search is restricted to the boxes that
-differ from the best one by at most $\Delta$ components, a local branching
-constraint \citep{fischetti2003}. Such corrections remove wrong
-information from the cuts, but add none.
+over the one-hot vectors of the boxes not yet solved, where the vector $s^{(i)}$ contains the coefficients of the cut
+written at the box $\alpha^{(i)}$. This form is standard; the choice of the coefficients is not, when the
+integer variables are boxes of a continuous space.
+
+In a first version of the method, $s^{(i)}$ is the post-optimal
+sensitivity~\eqref{eq:slope-normalized}. These sensitivity cuts, their correction and their limits are presented in
+Appendix~\ref{app:sensitivity}. Their main limit is that the sensitivity is a local information: where the solution
+of the box is interior and unconstrained, the derivative of $f$ vanishes, and the cut is a constant
+which says nothing of the other boxes. This motivates the cuts of the next section, which are those of the method proposed.
 
 \subsection{Principle of the fitted cuts}\label{sec:cuts}
 
@@ -308,8 +306,8 @@ could stop the run.
     after the ten initial boxes. Left and centre: change of the
     objective when one variable moves from the solution of the best box (grey band), global
     spline fitted to all the values and gradients, and coefficients of the
-    ten intervals in the fitted cut~\eqref{eq:fitted-cut} and in the classic cut
-    of problem~\eqref{eq:master}, as changes of value. Values out of the range of the axis are not shown. The ticks are the coordinates of the points computed.
+    ten intervals in the fitted cut~\eqref{eq:fitted-cut} and in the sensitivity cut
+    (Appendix~\ref{app:sensitivity}), as changes of value. Values out of the range of the axis are not shown. The ticks are the coordinates of the points computed.
     Right: the boxes solved (black), the best one (filled), the box selected by the
     fitted cut (red) and the global minimum (star); the lowest values are the darkest. This is an
     illustration and not a result.}
@@ -519,9 +517,8 @@ To compare the choices of the boxes only, eight other selection rules are run in
 the same frame as the fitted cuts: same intervals, same initial design, same sub-problems and same
 descents without the bounds of the boxes.
 \begin{itemize}
-  \item \emph{OA, classic cuts}: the cuts of Section~\ref{sec:classic}, with the
-    Hamming correction and four margins used in turn. The boxes within two changes of the best one
-    are enumerated, which is exact for $\Delta = 2$.
+  \item \emph{OA, sensitivity cuts}: the first version of the method, described in
+    Appendix~\ref{app:sensitivity}.
   \item \emph{Surrogate}: a Gaussian process of the values of the boxes as a function of the
     indices of their intervals, whose lower confidence bound is minimized with
     four weights of the standard deviation (Appendix~\ref{app:surrogate}).
@@ -532,7 +529,7 @@ descents without the bounds of the boxes.
     best box, and \emph{random box}, drawn in the whole subdivision.
 \end{itemize}
 Two differences with the fitted cuts remain. These eight rules receive one value per box, whereas the
-fitted cuts use every value and every gradient computed in it; the classic cuts also receive the
+fitted cuts use every value and every gradient computed in it; the sensitivity cuts also receive the
 sensitivity. Moreover, the sub-problems start
 from the centre of the box, and not from the position predicted by a model. The
 comparison therefore bears on the selection together with the information it
@@ -627,7 +624,7 @@ and starting points, in the common frame, to separate the sources of the differe
 element: the cuts are fitted to one value per box only, by the model of the boxes without the splines; to every value
 without the gradients; or to all the data with sub-problems started at the centre of the box. Conversely, the surrogate and the
 random box are started at the point predicted by the splines. Five hypotheses were stated before these runs: that the fitted cuts with one value per box are better than
-the classic cuts, and that the complete fitted cuts are better than each of their variants and than the two rules with the predicted start. The number of intervals
+the sensitivity cuts, and that the complete fitted cuts are better than each of their variants and than the two rules with the predicted start. The number of intervals
 is also varied ($5$, $7$, $14$ and $20$), with intervals at $98.75\%$, as well as the number of iterations of a
 sub-problem ($40$ instead of $6$, with the package). This study was made after the main comparison and on the same problems: it explains the
 results and does not replicate them, and the settings of the method are left unchanged.
@@ -726,7 +723,7 @@ mixed-integer solver; its area is $47.1$, against $48.0$ for the package.
   \centering
   \caption{Fitted cuts against the other ways of selecting the boxes, in the common
     frame. Same quantities as in Table~\ref{tab:families}, with intervals at $99.4\%$. The other rules receive
-    one value per box, and the classic cuts also its sensitivity.}
+    one value per box, and the sensitivity cuts also its sensitivity.}
   \label{tab:pilots}
   \footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{lrrrrrrrrrr}
@@ -751,8 +748,8 @@ mixed-integer solver; its area is $47.1$, against $48.0$ for the package.
   \end{tabular}
 \end{table}
 
-\paragraph{Classic and fitted cuts.} Outer approximation has an area of $15.4$ with
-the classic cuts and $47.1$ with the fitted ones. The former does not do
+\paragraph{Sensitivity and fitted cuts.} Outer approximation has an area of $15.4$ with
+the sensitivity cuts and $47.1$ with the fitted ones. The former does not do
 better than a random box of the whole subdivision ($15.0$) and has a lower mean area than a random box near the
 best one ($21.3$). On separable objectives, it solves $19\%$ of the runs, against
 $100\%$ for the fitted cuts. The intervals, the initial boxes, the descents and the budget are the same: the gain comes from the cuts,
@@ -834,7 +831,7 @@ mean area of the four families; the differences come from the separable and slig
 \end{table}
 
 \paragraph{Information and form.} With one value per box, as the other rules receive, the fitted cuts are better
-than the classic ones, by $9.0$ points $[+4.0, +13.7]$ on average: this part comes from the form of the cuts. Their
+than the sensitivity cuts, by $9.0$ points $[+4.0, +13.7]$ on average: this part comes from the form of the cuts. Their
 area is then $24.4$, below that of the surrogate fitted to the same values ($28.1$), without a difference being shown
 ($-3.7$ $[-7.8, +0.1]$). The use of every value and gradient brings $22.7$ points more, with
 the splines and the predicted start that it allows. The largest part of the gain thus comes from the information put in the cuts. The gradients
@@ -1016,10 +1013,10 @@ computed in the sub-problems, by separable splines and a model of the values of 
 extrapolating the sensitivity of a local solution.
 
 On separable objectives every run is solved, and $76\%$ with slight coupling. On these two families the method
-is better than the classic cuts, the surrogate, the other solvers used to select the
-boxes, a multistart, DIRMIN and IPOP-CMA-ES. With the classic cuts, by contrast, the master problem is not better than
+is better than the sensitivity cuts, the surrogate, the other solvers used to select the
+boxes, a multistart, DIRMIN and IPOP-CMA-ES. With the sensitivity cuts, by contrast, the master problem is not better than
 a random choice of the boxes. Most of the gain comes from the information: fitted to one value per box, the same cuts
-are still better than the classic ones, but no advantage over the surrogate is shown. On separable objectives, the use of the gradients also limits the
+are still better than the sensitivity cuts, but no advantage over the surrogate is shown. On separable objectives, the use of the gradients also limits the
 loss from $10$ to $20$ variables.
 
 The scope of the method follows from its separable model. In fully rotated variables only $20\%$ of the runs are solved, and on the problems without separable
@@ -1310,15 +1307,60 @@ given as a description of the development, not as a test.
   \end{tabular}
 \end{table}
 
+\section{First version of the method: sensitivity cuts}\label{app:sensitivity}
+
+\paragraph{Cuts.} In the bi-level OA of categorical problems \citep{barjhoux2022}, the cuts are
+written from the post-optimal sensitivity of the sub-problem with respect to the integer variables. The first version
+of the method applies this principle to the boxes: in the master problem~\eqref{eq:master}, $s^{(i)}$ is the
+sensitivity~\eqref{eq:slope-normalized} at the solution of the box $\alpha^{(i)}$. Without constraints, and with intervals of equal
+width, a change of the component $j$ from the interval $k$ to the interval $k'$ changes the cut by
+\begin{equation}\label{eq:sensitivity-change}
+  s^{(i)}_{j,k'} - s^{(i)}_{j,k}
+  = \frac{k' - k}{m_j}\,\frac{\partial f}{\partial u_j}\bigl(u^{(i)}\bigr).
+\end{equation}
+The cut is thus the linear extrapolation of $f$ from the solution of the box, when this solution is moved by a whole number of
+intervals. It requires only the gradient at this solution, which is already computed.
+
+\paragraph{Correction.} Since $v$ is not convex, a cut may lie above the value of another box and
+exclude it. As in the corrections proposed for non-convex problems \citep{viswanathan1990,bonami2008}, the cut is
+lowered. The correction chosen here is proportional to the number $d(\alpha, \alpha^{(i)})$ of components
+whose interval differs, i.e.\ to the Hamming distance between the boxes, which is linear in $\alpha$:
+\begin{equation}\label{eq:sensitivity-correction}
+  \eta \ \ge\ v(\alpha^{(i)}) + s^{(i)\top}\bigl(\alpha - \alpha^{(i)}\bigr)
+  - (t_i + \rho)\, d(\alpha, \alpha^{(i)}),
+\end{equation}
+where $t_i \ge 0$ is the least coefficient for which the cut passes below the boxes solved, as in
+Eq.~\eqref{eq:correction}, and $\rho \ge 0$ is a margin for the boxes not yet solved. Four margins are used in turn, equal to $0$, $1/3$, $2/3$ and $1$ times half
+the distance between the median and the smallest of the values of the boxes.
+
+\paragraph{Trust region.} The boxes which differ from the best one by more than $\Delta$ components are
+excluded, by a local branching constraint \citep{fischetti2003}. In the comparison of
+Section~\ref{sec:against-selectors}, $\Delta = 2$: the boxes allowed are few enough to be enumerated, and the master problem is solved
+exactly without a mixed-integer solver.
+
+\paragraph{Limits.} Three properties of these cuts explain why they guide the choice of the boxes poorly when $f$ has many minima:
+\begin{itemize}
+  \item where the solution of a box is interior and unconstrained, the gradient vanishes, and the cut is the constant
+    $v(\alpha^{(i)})$ before correction: all the other boxes are equivalent;
+  \item where the solution lies on a face, the slope is valid near this face, but is extrapolated by
+    Eq.~\eqref{eq:sensitivity-change} to all the intervals, beyond the other minima;
+  \item the correction and the margin remove wrong information from the cuts, but add none.
+\end{itemize}
+In the comparison of Section~\ref{sec:against-selectors}, this version is not better than a random box of the
+subdivision. With one value per box, the cuts fitted to the values of the boxes are better than the sensitivity cuts
+(Section~\ref{sec:origin}), and the use of all the values and gradients brings a further gain. The linear master problem is
+therefore kept in the method proposed, with coefficients from another source and without trust region. In the
+protocols and data files of the study, the sensitivity cuts are called \emph{classic}.
+
 \section{Earlier comparison without fitted cuts}\label{app:masters}
 
-Before the fitted cuts, eight ways of selecting the boxes were compared on twelve classic
-problems, in $10$ and $20$ variables: the Rastrigin, Ackley, Styblinski--Tang, Griewank, Schwefel, Michalewicz, Levy and
+Before the fitted cuts, eight ways of selecting the boxes were compared on twelve usual
+test functions, in $10$ and $20$ variables: the Rastrigin, Ackley, Styblinski--Tang, Griewank, Schwefel, Michalewicz, Levy and
 Lunacek functions \citep{jamil2013,lunacek2008}, the first and the third also in rotated
 variables, and the first two also with shifted bounds. Each was run from twenty starting points, with ten intervals per variable,
 $2500$ evaluations, at most ten iterations per sub-problem, and $10n$ evaluations kept for a final local
 optimization, the only search without the bounds of the boxes. The results are given in Table~\ref{tab:masters}. The
-surrogate has the best mean rank. The outer approximation with classic cuts is better than a
+surrogate has the best mean rank. The outer approximation with sensitivity cuts is better than a
 random box near the best one on no function, whichever of three corrections of its cuts is
 used. These two results agree with those of Section~\ref{sec:against-selectors}, and motivated the change of
 the cuts.

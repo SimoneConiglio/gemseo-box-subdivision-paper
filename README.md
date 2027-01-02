@@ -15,7 +15,7 @@ cuts fitted to values and gradients*
 The design space is divided into boxes, and a mixed-integer linear master
 problem selects those in which a local optimization is run. The cuts of this
 master are fitted to every value and gradient computed. On separable and nearly
-separable objectives the method is far better than the classic cuts, a
+separable objectives the method is far better than cuts written from the sensitivity (its first version), a
 surrogate, other solvers for the boxes and global optimizers, but a simple
 search one variable at a time does almost as well, and no advantage is shown on
 problems without this structure.
