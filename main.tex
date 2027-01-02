@@ -117,7 +117,10 @@ variables. These methods are exact for convex problems. For non-convex ones the
 cuts may exclude the optimum, and heuristic corrections
 \citep{viswanathan1990,bonami2008,lundell2022,peng2024} or relaxations that
 exploit the algebraic structure \citep{kesavan2004,bergamini2008,li2011,nagarajan2019}
-have been proposed. In structural optimization, bi-level OA has been applied to
+have been proposed. In particular, \citet{nagarajan2019} partition the domains of the variables into intervals, select a
+combination of intervals by a mixed-integer relaxation, and run a local optimization restricted to it. Their
+relaxation is built from the algebraic expressions of the functions and provides bounds, whereas
+only values and gradients are available for the problems considered here. In structural optimization, bi-level OA has been applied to
 categorical choices of materials, cross-sections and laminates
 \citep{barjhoux2020,barjhoux2022,garciapis2025}. Here, the same framework is
 applied to continuous multimodal problems, which have no categorical variable. The
@@ -136,7 +139,10 @@ integer problem with costly evaluations may also be given to a surrogate model o
 one of the solvers reviewed by \citet{ploskas2021}, such as RBFOpt
 \citep{costa2018}, NOMAD \citep{audet2022}, SMAC \citep{lindauer2022} or CMA-ES
 with margin \citep{hamano2022}; these solvers receive one value per box, although
-a local optimization computes many values and gradients inside it.
+a local optimization computes many values and gradients inside it. Surrogates have also been chosen so that
+they can be minimized by linear or nonlinear mixed-integer programming: piecewise linear regression splines \citep{martinez2017},
+additive models with B-splines \citep{cuesta2025}, ensembles of trees \citep{thebelt2021} and piecewise affine
+functions \citep{zhu2025}. These models are fitted to sampled points, and are themselves written in the mixed-integer problem.
 
 In the second version, which is the method proposed, the cuts are fitted to all of these values and gradients. A separable
 model of the objective, i.e.\ a sum of functions of one variable, is learned from the
@@ -145,7 +151,10 @@ over an interval gives the coefficient of this interval in a linear cut. The mas
 thus remains a mixed-integer linear program, although the model is multimodal. Separable, or
 first-order, models are usual for expensive functions of many variables
 \citep{rabitz1999,shan2010}, as are the mixed-integer models of piecewise functions
-\citep{vielma2010}; here they serve to write the cuts of an outer approximation. Such a model suits objectives
+\citep{vielma2010}. The selection of a box by a mixed-integer program and the minimization of an additive
+spline model by such a program are thus not new in themselves. The originality lies in their combination in an outer approximation
+which requires no algebraic expression: the data are the points of the local optimizations, and the model gives the master problem
+only one coefficient per interval. Such a model suits objectives
 which are separable or nearly so. For these, a search one variable at a time
 \citep{wright2015} is a natural and simpler alternative, which is therefore included in the
 comparison, as are a multistart and a random choice of the boxes.
@@ -153,7 +162,7 @@ comparison, as are a multistart and a random choice of the boxes.
 The contributions are the following:
 \begin{itemize}
   \item an outer approximation for continuous multimodal problems, first with sensitivity cuts
-    (Appendix~\ref{app:sensitivity}), whose limits are analysed, then with cuts
+    (Appendix~\ref{app:sensitivity}), whose limits are analysed, then with cuts whose coefficients are read on models
     fitted to every value and gradient computed in the sub-problems, which need neither a trust
     region nor a convexity margin (Sections~\ref{sec:method} and~\ref{sec:oa});
   \item a comparison with global optimizers and with other strategies for selecting the boxes,
